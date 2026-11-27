@@ -13,13 +13,14 @@ import {
   Globe,
   Image as ImageIcon,
   Plus,
+  Printer,
   Search,
   Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { EquipmentProfile, HopUse, Recipe } from '../types/brewing';
+import { EquipmentProfile, HopUse, Recipe, WaterProfile } from '../types/brewing';
 import { BJCP_STYLES, TARGET_WATER_PROFILES } from '../data/defaults';
 import {
   calculateGrainfatherG30Volumes,
@@ -31,10 +32,12 @@ import {
 import { exportRecipeToBeerXml, parseImportedRecipes } from '../lib/recipeImporters';
 import { downloadTextFile } from '../lib/storage';
 import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils';
+import { printRecipeSheet } from '../lib/printRecipe';
 
 interface RecipesViewProps {
   recipes: Recipe[];
   equipment: EquipmentProfile;
+  sourceWater: WaterProfile;
   selectedRecipeId: string | null;
   onSelectRecipe: (id: string | null) => void;
   onSaveRecipe: (recipe: Recipe) => void;
@@ -187,6 +190,7 @@ const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 export const RecipesView: React.FC<RecipesViewProps> = ({
   recipes,
   equipment,
+  sourceWater,
   selectedRecipeId,
   onSelectRecipe,
   onSaveRecipe,
@@ -408,6 +412,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
       <RecipeEditor
         recipe={selectedRecipe}
         equipment={equipment}
+        sourceWater={sourceWater}
         onBack={() => onSelectRecipe(null)}
         onChange={onSaveRecipe}
         onDelete={() => {
@@ -853,6 +858,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
 interface RecipeEditorProps {
   recipe: Recipe;
   equipment: EquipmentProfile;
+  sourceWater: WaterProfile;
   onBack: () => void;
   onChange: (recipe: Recipe) => void;
   onDelete: () => void;
@@ -910,6 +916,7 @@ const StyleBar: React.FC<{
 const RecipeEditor: React.FC<RecipeEditorProps> = ({
   recipe,
   equipment,
+  sourceWater,
   onBack,
   onChange,
   onDelete,
@@ -972,6 +979,13 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
           Zurück
         </button>
         <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => printRecipeSheet(recipe, equipment, sourceWater)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+            title="Zutaten, Brausalze & kompletten Brauprozess als DIN A4 Brauprotokoll drucken oder als PDF speichern"
+          >
+            <Printer className="h-3.5 w-3.5" /> Drucken
+          </button>
           <button
             onClick={() => setShowLogoPicker((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 hover:bg-amber-500/20"

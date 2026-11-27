@@ -270,6 +270,7 @@ export default function App() {
             <RecipesView
               recipes={state.recipes}
               equipment={state.equipment}
+              sourceWater={state.sourceWater}
               selectedRecipeId={selectedRecipeId}
               onSelectRecipe={setSelectedRecipeId}
               onSaveRecipe={handleSaveRecipe}
