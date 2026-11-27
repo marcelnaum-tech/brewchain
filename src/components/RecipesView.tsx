@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { EquipmentProfile, HopUse, Recipe } from '../types/brewing';
-import { BJCP_STYLES, EQUIPMENT_PRESETS } from '../data/defaults';
+import { BJCP_STYLES } from '../data/defaults';
 import {
   calculateGrainfatherG30Volumes,
   calculateRecipeMetrics,
@@ -34,7 +34,6 @@ import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils
 interface RecipesViewProps {
   recipes: Recipe[];
   equipment: EquipmentProfile;
-  onChangeEquipment: (eq: EquipmentProfile) => void;
   selectedRecipeId: string | null;
   onSelectRecipe: (id: string | null) => void;
   onSaveRecipe: (recipe: Recipe) => void;
@@ -211,7 +210,6 @@ const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 export const RecipesView: React.FC<RecipesViewProps> = ({
   recipes,
   equipment,
-  onChangeEquipment,
   selectedRecipeId,
   onSelectRecipe,
   onSaveRecipe,
@@ -432,7 +430,6 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
       <RecipeEditor
         recipe={selectedRecipe}
         equipment={equipment}
-        onChangeEquipment={onChangeEquipment}
         onBack={() => onSelectRecipe(null)}
         onChange={onSaveRecipe}
         onDelete={() => {
@@ -871,7 +868,6 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
 interface RecipeEditorProps {
   recipe: Recipe;
   equipment: EquipmentProfile;
-  onChangeEquipment: (eq: EquipmentProfile) => void;
   onBack: () => void;
   onChange: (recipe: Recipe) => void;
   onDelete: () => void;
@@ -928,7 +924,6 @@ const StyleBar: React.FC<{
 const RecipeEditor: React.FC<RecipeEditorProps> = ({
   recipe,
   equipment,
-  onChangeEquipment,
   onBack,
   onChange,
   onDelete,
@@ -1221,25 +1216,6 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
             <div className="flex items-center justify-between font-semibold text-amber-300">
               <span className="truncate">{equipment.name}</span>
               <span className="metric-num shrink-0">{g30.totalWaterL.toFixed(1)} L ges.</span>
-            </div>
-
-            {/* Quick Equipment Toggle right inside Recipe */}
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-900/90 p-0.5 text-[10px] font-semibold">
-              {EQUIPMENT_PRESETS.map((preset) => {
-                const active = equipment.id === preset.id || equipment.name === preset.name;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => onChangeEquipment({ ...preset })}
-                    className={`rounded-md py-1 transition ${
-                      active ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'
-                    }`}
-                  >
-                    {preset.id === 'speidel-bm10' ? 'Speidel BM 10L' : 'Grainfather G30'}
-                  </button>
-                );
-              })}
             </div>
 
             <div className="grid grid-cols-2 gap-y-1 text-zinc-300">

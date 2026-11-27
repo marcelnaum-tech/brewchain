@@ -10,9 +10,8 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
-import { AppState, Batch, EquipmentProfile, Recipe } from './types/brewing';
+import { AppState, Batch, Recipe } from './types/brewing';
 import { loadAppState, saveAppState } from './lib/storage';
-import { DEFAULT_GRAINFATHER_G30, SPEIDEL_BRAUMEISTER_10L } from './data/defaults';
 import { DashboardView } from './components/DashboardView';
 import { RecipesView } from './components/RecipesView';
 import { BrewDayView } from './components/BrewDayView';
@@ -143,10 +142,6 @@ export default function App() {
   const activeCount = state.batches.filter((b) => b.status === 'Gärung' || b.status === 'Brautag').length;
   const isBm10 = state.equipment.id === 'speidel-bm10' || state.equipment.kettleVolumeL <= 18;
 
-  const handleSelectEquipmentPreset = (preset: EquipmentProfile) => {
-    setState((prev) => ({ ...prev, equipment: { ...preset } }));
-  };
-
   return (
     <div className="flex min-h-screen text-zinc-100">
       {/* Desktop Frosted Glass Sidebar */}
@@ -162,30 +157,6 @@ export default function App() {
               <span className="truncate">{isBm10 ? 'Speidel BM 10L' : 'Grainfather G30'}</span>
             </div>
           </div>
-        </div>
-
-        {/* Quick Machine Switcher */}
-        <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-zinc-950/80 p-1 text-[10px] font-semibold">
-          <button
-            onClick={() => handleSelectEquipmentPreset(DEFAULT_GRAINFATHER_G30)}
-            className={`rounded-lg py-1.5 transition ${
-              !isBm10
-                ? 'bg-amber-500 text-zinc-950 shadow'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            G30 (30 L)
-          </button>
-          <button
-            onClick={() => handleSelectEquipmentPreset(SPEIDEL_BRAUMEISTER_10L)}
-            className={`rounded-lg py-1.5 transition ${
-              isBm10
-                ? 'bg-amber-500 text-zinc-950 shadow'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            BM 10L (15 L)
-          </button>
         </div>
 
         <nav className="mt-6 flex-1 space-y-1">
@@ -260,27 +231,16 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() =>
-                handleSelectEquipmentPreset(isBm10 ? DEFAULT_GRAINFATHER_G30 : SPEIDEL_BRAUMEISTER_10L)
-              }
-              className="rounded-xl border border-amber-400/30 bg-amber-500/12 px-2.5 py-1.5 text-[10px] font-bold text-amber-300"
-              title="Brauanlage umschalten (Grainfather G30 ↔ Speidel Braumeister 10L)"
-            >
-              {isBm10 ? '→ G30' : '→ BM 10L'}
-            </button>
-            <button
-              onClick={() => setTab('settings')}
-              className={`rounded-xl border p-2 transition ${
-                tab === 'settings'
-                  ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                  : 'border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white'
-              }`}
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-          </div>
+          <button
+            onClick={() => setTab('settings')}
+            className={`rounded-xl border p-2 transition ${
+              tab === 'settings'
+                ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                : 'border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white'
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
         </header>
 
         <main key={tab} className="animate-fade-up mx-auto w-full max-w-7xl flex-1 p-4 pb-28 sm:p-6 lg:px-8 lg:py-7 lg:pb-10">
@@ -299,7 +259,6 @@ export default function App() {
             <RecipesView
               recipes={state.recipes}
               equipment={state.equipment}
-              onChangeEquipment={handleSelectEquipmentPreset}
               selectedRecipeId={selectedRecipeId}
               onSelectRecipe={setSelectedRecipeId}
               onSaveRecipe={handleSaveRecipe}
