@@ -67,24 +67,33 @@ function isNeipa(r: Recipe): boolean {
 }
 
 function isSmoothieSour(r: Recipe): boolean {
-  const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
+  const hay = `${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
+  if (r.styleId === '20C' || r.styleId === '15B' || hay.includes('stout') || hay.includes('porter')) {
+    return false;
+  }
   return (
     r.styleId === '27S' ||
-    r.styleId === '23A' ||
     hay.includes('smoothie') ||
-    hay.includes('pastry') ||
     hay.includes('lassi') ||
     hay.includes('bianca') ||
-    hay.includes('sour') ||
-    hay.includes('gose')
+    hay.includes('pastry sour')
   );
+}
+
+function isClassicSour(r: Recipe): boolean {
+  if (isSmoothieSour(r)) return false;
+  const hay = `${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
+  if (r.styleId === '20C' || r.styleId === '15B' || hay.includes('stout') || hay.includes('porter')) {
+    return false;
+  }
+  return r.styleId === '23A' || hay.includes('sour') || hay.includes('gose') || hay.includes('berliner weisse');
 }
 
 function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   if (filter === 'all') return true;
   const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
   if (filter === 'neipa') return isNeipa(r);
-  if (filter === 'smoothie') return isSmoothieSour(r);
+  if (filter === 'smoothie') return isSmoothieSour(r) || isClassicSour(r);
   if (filter === 'ipa') {
     return (
       ['21A', '18B', '21C', '22A', '11C'].includes(r.styleId) ||
@@ -745,7 +754,8 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             const m = calculateRecipeMetrics(recipe, equipment);
             const vol = calculateGrainfatherG30Volumes(recipe, equipment);
             const neipaBadge = isNeipa(recipe);
-            const sourBadge = isSmoothieSour(recipe);
+            const smoothieBadge = isSmoothieSour(recipe);
+            const classicSourBadge = isClassicSour(recipe);
             const hex = ebcToHex(m.ebc);
             return (
               <div
@@ -796,9 +806,14 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                               NEIPA
                             </span>
                           )}
-                          {sourBadge && (
+                          {smoothieBadge && (
                             <span className="rounded-full bg-gradient-to-r from-rose-500/25 to-pink-500/25 px-2 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-rose-400/30">
                               SMOOTHIE SOUR
+                            </span>
+                          )}
+                          {classicSourBadge && (
+                            <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300 ring-1 ring-fuchsia-400/30">
+                              SOUR
                             </span>
                           )}
                         </div>
