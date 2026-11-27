@@ -189,7 +189,7 @@ export function calculateRecipeMetrics(recipe: Recipe, equipment?: EquipmentProf
   };
 }
 
-// --- Grainfather G30 Water & Volume Calculator ---
+// --- Equipment Water, Volume & Anti-Boilover Calculator (G30 & Speidel BM10L) ---
 
 export interface GrainfatherG30Volumes {
   mashWaterL: number;
@@ -202,6 +202,14 @@ export interface GrainfatherG30Volumes {
   strikeTempC: number;
   grainAbsorptionL: number;
   boilOffL: number;
+  grainKg: number;
+  maxSafePreBoilL: number;
+  maxSafeMashL: number;
+  boilHeadroomRemainingL: number;
+  isOverBoilLimit: boolean;
+  isOverMashLimit: boolean;
+  isOverGrainLimit: boolean;
+  recommendedSafeBatchL: number;
   warnings: string[];
 }
 
@@ -213,7 +221,7 @@ export function calculateGrainfatherG30Volumes(
     .filter((f) => f.type !== 'Zucker')
     .reduce((acc, f) => acc + Math.max(0, f.amountKg), 0);
 
-  const batchL = Math.max(5, recipe.batchSizeL || eq.batchVolumeL);
+  const batchL = Math.max(2, recipe.batchSizeL || eq.batchVolumeL);
   const boilHours = (recipe.boilTimeMin || 60) / 60;
   const boilOffL = eq.boilOffRateLPerHour * boilHours;
   const coolingFactor = 1 - (eq.coolingShrinkagePercent || 4) / 100;
@@ -223,16 +231,42 @@ export function calculateGrainfatherG30Volumes(
   const postBoilHotVolumeL = postBoilColdNeededL / coolingFactor;
   const preBoilVolumeL = postBoilHotVolumeL + boilOffL;
 
-  // Official Grainfather G30 formula: Mash Water = (grainKg * 2.7) + 3.5 L deadspace
-  const mashWaterL = grainKg > 0 ? grainKg * eq.waterToGrainRatio + eq.mashTunDeadspaceL : batchL;
+  // Mash Water (G30 formula + optional Braumeister minMashWaterL floor)
+  let mashWaterL = grainKg > 0 ? grainKg * eq.waterToGrainRatio + eq.mashTunDeadspaceL : batchL;
+  if (eq.minMashWaterL && mashWaterL < eq.minMashWaterL) {
+    mashWaterL = eq.minMashWaterL;
+  }
   const grainAbsorptionL = grainKg * eq.grainAbsorptionLPerKg;
 
   // Sparge Water = Pre-boil - Mash Water + Grain Absorption
   const spargeWaterL = Math.max(0, preBoilVolumeL - mashWaterL + grainAbsorptionL);
   const totalWaterL = mashWaterL + spargeWaterL;
 
-  // Total mash volume in G30 kettle (~0.67 L displacement per kg grain)
+  // Total mash volume in kettle (~0.67 L displacement per kg grain)
   const mashVolumeWithGrainL = mashWaterL + grainKg * 0.67;
+
+  // Safety headroom limits against boil-over & mash overflow
+  const boilHeadroomL = eq.boilHeadroomL ?? (eq.kettleVolumeL <= 18 ? 2.0 : 3.0);
+  const maxSafePreBoilL = Math.max(5, eq.kettleVolumeL - boilHeadroomL);
+  const maxSafeMashL = Math.max(5, eq.kettleVolumeL - 1.5);
+  const boilHeadroomRemainingL = eq.kettleVolumeL - preBoilVolumeL;
+
+  const isOverBoilLimit = preBoilVolumeL > maxSafePreBoilL + 0.05;
+  const isOverMashLimit = mashVolumeWithGrainL > maxSafeMashL + 0.05;
+  const isOverGrainLimit = grainKg > eq.maxGrainBillKg + 0.05;
+
+  // Compute exact maximum safe batch size (L) for this recipe & equipment so nothing boils over or overflows
+  const maxBatchByBoil = Math.max(2, (maxSafePreBoilL - boilOffL) * coolingFactor - eq.trubChillerLossL);
+  const grainPerLiter = grainKg / batchL;
+  const maxBatchByGrain =
+    grainPerLiter > 0 ? eq.maxGrainBillKg / grainPerLiter : maxBatchByBoil;
+  const maxGrainByMashVol =
+    (maxSafeMashL - eq.mashTunDeadspaceL) / (eq.waterToGrainRatio + 0.67);
+  const maxBatchByMash =
+    grainPerLiter > 0 && maxGrainByMashVol > 0 ? maxGrainByMashVol / grainPerLiter : maxBatchByBoil;
+
+  const rawSafeBatch = Math.min(maxBatchByBoil, maxBatchByGrain, maxBatchByMash, eq.batchVolumeL);
+  const recommendedSafeBatchL = Math.max(3, Math.floor(rawSafeBatch * 2) / 2);
 
   // Strike water temperature for first mash step
   const firstStepTemp = recipe.mashSteps[0]?.tempC ?? 65;
@@ -243,19 +277,19 @@ export function calculateGrainfatherG30Volumes(
       : firstStepTemp;
 
   const warnings: string[] = [];
-  if (grainKg > eq.maxGrainBillKg) {
+  if (isOverBoilLimit) {
     warnings.push(
-      `Schüttung (${grainKg.toFixed(1)} kg) überschreitet das G30-Maximum von ${eq.maxGrainBillKg} kg! Überlaufrohr beachten oder kleineren Sud wählen.`
+      `Überkochgefahr! Pfannevoll (${preBoilVolumeL.toFixed(1)} L) überschreitet das sichere Kochlimit von ${maxSafePreBoilL.toFixed(1)} L im ${eq.name} (nur ${Math.max(0, boilHeadroomRemainingL).toFixed(1)} L Platz bis Kesselrand). Empfohlen: auf ${recommendedSafeBatchL.toFixed(1)} L skalieren.`
     );
   }
-  if (mashVolumeWithGrainL > eq.kettleVolumeL - 1.5) {
+  if (isOverGrainLimit) {
     warnings.push(
-      `Gesamtmaischevolumen (${mashVolumeWithGrainL.toFixed(1)} L) liegt sehr nah am 30-L-Kessellimit des G30. Hauptguss-Verhältnis ggf. auf 2,5 L/kg reduzieren.`
+      `Schüttung (${grainKg.toFixed(2)} kg) überschreitet das Malzrohr-Maximum von ${eq.maxGrainBillKg} kg (${eq.name})! Empfohlen: auf ${recommendedSafeBatchL.toFixed(1)} L skalieren oder teilweise mit Malzextrakt (DME) brauen.`
     );
   }
-  if (preBoilVolumeL > eq.kettleVolumeL - 1.0) {
+  if (isOverMashLimit) {
     warnings.push(
-      `Pfannevoll-Volumen (${preBoilVolumeL.toFixed(1)} L) birgt Überkochgefahr im 30-L-Kessel.`
+      `Gesamtmaischevolumen (${mashVolumeWithGrainL.toFixed(1)} L) überschreitet die sichere Maischegrenze (${maxSafeMashL.toFixed(1)} L) im ${eq.kettleVolumeL}-L-Kessel.`
     );
   }
 
@@ -270,7 +304,66 @@ export function calculateGrainfatherG30Volumes(
     strikeTempC,
     grainAbsorptionL,
     boilOffL,
+    grainKg,
+    maxSafePreBoilL,
+    maxSafeMashL,
+    boilHeadroomRemainingL,
+    isOverBoilLimit,
+    isOverMashLimit,
+    isOverGrainLimit,
+    recommendedSafeBatchL,
     warnings,
+  };
+}
+
+/**
+ * Proportionally scales a recipe (fermentables, hops & numeric misc amounts) to a new target batch volume.
+ */
+export function scaleRecipeToVolume(
+  recipe: Recipe,
+  targetBatchL: number,
+  targetEfficiency?: number
+): Recipe {
+  const safeTarget = Math.max(2, Math.round(targetBatchL * 2) / 2);
+  const oldBatch = Math.max(1, recipe.batchSizeL || 20);
+  const volFactor = safeTarget / oldBatch;
+  const effRatio =
+    targetEfficiency && recipe.efficiencyPercent
+      ? recipe.efficiencyPercent / targetEfficiency
+      : 1;
+
+  const scaleMiscAmount = (amountStr: string, factor: number): string => {
+    const match = amountStr.trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if (!match) return amountStr;
+    const num = Number(match[1].replace(',', '.'));
+    if (isNaN(num)) return amountStr;
+    const unit = match[2] || '';
+    const scaled = num * factor;
+    const formatted =
+      scaled >= 10 ? String(Math.round(scaled)) : (Math.round(scaled * 10) / 10).toString().replace('.', ',');
+    return `${formatted}${unit ? ' ' + unit : ''}`;
+  };
+
+  return {
+    ...recipe,
+    batchSizeL: safeTarget,
+    efficiencyPercent: targetEfficiency ?? recipe.efficiencyPercent,
+    fermentables: recipe.fermentables.map((f) => ({
+      ...f,
+      amountKg: Math.max(
+        0.01,
+        Math.round(f.amountKg * volFactor * (f.type === 'Zucker' ? 1 : effRatio) * 100) / 100
+      ),
+    })),
+    hops: recipe.hops.map((h) => ({
+      ...h,
+      amountGrams: Math.max(1, Math.round(h.amountGrams * volFactor)),
+    })),
+    miscs: recipe.miscs.map((m) => ({
+      ...m,
+      amount: scaleMiscAmount(m.amount, volFactor),
+    })),
+    updatedAt: new Date().toISOString(),
   };
 }
 

@@ -3,8 +3,10 @@ import { EXTRA_RECIPES } from './extraRecipes';
 import { COMMUNITY_RECIPES } from './communityRecipes';
 
 export const DEFAULT_GRAINFATHER_G30: EquipmentProfile = {
+  id: 'grainfather-g30',
   name: 'Grainfather G30 (220V EU)',
   kettleVolumeL: 30,
+  boilHeadroomL: 3.0,
   batchVolumeL: 23,
   mashTunDeadspaceL: 3.5,
   waterToGrainRatio: 2.7,
@@ -16,6 +18,29 @@ export const DEFAULT_GRAINFATHER_G30: EquipmentProfile = {
   maxGrainBillKg: 9.0,
   grainTempC: 20,
 };
+
+export const SPEIDEL_BRAUMEISTER_10L: EquipmentProfile = {
+  id: 'speidel-bm10',
+  name: 'Speidel Braumeister 10L',
+  kettleVolumeL: 15,
+  boilHeadroomL: 2.0,
+  minMashWaterL: 10.5,
+  batchVolumeL: 10,
+  mashTunDeadspaceL: 2.2,
+  waterToGrainRatio: 3.8,
+  grainAbsorptionLPerKg: 0.8,
+  boilOffRateLPerHour: 1.5,
+  trubChillerLossL: 0.8,
+  coolingShrinkagePercent: 4,
+  brewhouseEfficiency: 73,
+  maxGrainBillKg: 2.8,
+  grainTempC: 20,
+};
+
+export const EQUIPMENT_PRESETS: EquipmentProfile[] = [
+  DEFAULT_GRAINFATHER_G30,
+  SPEIDEL_BRAUMEISTER_10L,
+];
 
 export const BJCP_STYLES: BjcpStyle[] = [
   {
@@ -293,6 +318,18 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ebcMin: 5, ebcMax: 22,
     abvMin: 4.8, abvMax: 7.0,
     description: 'Dickflüssiges, cremig-fruchtiges Pastry-/Smoothie-Sauerbier mit Weizen, Hafer, Laktose, Meersalz und massiven Fruchtpüree-Gaben (z. B. Omnipollo Bianca Stil).'
+  },
+  {
+    id: '20C',
+    code: '20C',
+    name: 'Imperial / Pastry Stout',
+    category: 'Starke dunkle Biere',
+    ogMin: 1.085, ogMax: 1.125,
+    fgMin: 1.020, fgMax: 1.038,
+    ibuMin: 35, ibuMax: 85,
+    ebcMin: 60, ebcMax: 120,
+    abvMin: 8.5, abvMax: 13.0,
+    description: 'Tiefschwarzes, ölig-vollmundiges Starkbier voller Schokolade, Espresso, Karamell und Dessert-Noten (z. B. Lervig 3 Bean Stout, Omnipollo Noa).'
   }
 ];
 

@@ -208,9 +208,9 @@ export const BrewDayView: React.FC<BrewDayViewProps> = ({
       {/* Batch Selector + New Batch */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">Grainfather G30 Brautag</h1>
+          <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">{equipment.name} Brautag</h1>
           <p className="text-xs text-stone-400">
-            Schritt-für-Schritt Timer, Wassermengen, Protokoll & Sudhausausbeute
+            Schritt-für-Schritt Timer, Wassermengen, Überkoch-Schutz &amp; Sudhausausbeute
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

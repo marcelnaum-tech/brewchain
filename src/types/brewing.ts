@@ -76,17 +76,20 @@ export interface Recipe {
 }
 
 export interface EquipmentProfile {
+  id?: string;
   name: string;
-  kettleVolumeL: number;          // Grainfather G30: 30 L
-  batchVolumeL: number;           // Default target: 23 L
+  kettleVolumeL: number;          // Grainfather G30: 30 L | Speidel BM10L: 15 L
+  boilHeadroomL?: number;         // Safety margin against boil-over (G30: 3.0 L | BM10L: 2.0 L)
+  minMashWaterL?: number;         // Minimum mash water for upward-pump systems like BM10L
+  batchVolumeL: number;           // Default target: 23 L | 10 L
   mashTunDeadspaceL: number;      // Grainfather G30 under-basket space: 3.5 L
-  waterToGrainRatio: number;      // Official G30: 2.7 L/kg
+  waterToGrainRatio: number;      // Official G30: 2.7 L/kg | BM10L: 4.0 L/kg
   grainAbsorptionLPerKg: number;  // 0.8 L/kg
-  boilOffRateLPerHour: number;    // G30 typical: 3.0 L/h
-  trubChillerLossL: number;       // G30 typical: 2.0 L
+  boilOffRateLPerHour: number;    // G30: 3.0 L/h | BM10L: 1.5 L/h
+  trubChillerLossL: number;       // G30: 2.0 L | BM10L: 0.8 L
   coolingShrinkagePercent: number;// 4%
-  brewhouseEfficiency: number;    // 72%
-  maxGrainBillKg: number;         // G30 max: 9.0 kg
+  brewhouseEfficiency: number;    // 72% | 73%
+  maxGrainBillKg: number;         // G30: 9.0 kg | BM10L: 2.8 kg
   grainTempC: number;             // 20 °C
 }
 

@@ -19,11 +19,12 @@ import {
   X,
 } from 'lucide-react';
 import { EquipmentProfile, HopUse, Recipe } from '../types/brewing';
-import { BJCP_STYLES } from '../data/defaults';
+import { BJCP_STYLES, EQUIPMENT_PRESETS } from '../data/defaults';
 import {
   calculateGrainfatherG30Volumes,
   calculateRecipeMetrics,
   ebcToHex,
+  scaleRecipeToVolume,
   sgToPlato,
 } from '../lib/brewingMath';
 import { exportRecipeToBeerXml, parseImportedRecipes } from '../lib/recipeImporters';
@@ -33,6 +34,7 @@ import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils
 interface RecipesViewProps {
   recipes: Recipe[];
   equipment: EquipmentProfile;
+  onChangeEquipment: (eq: EquipmentProfile) => void;
   selectedRecipeId: string | null;
   onSelectRecipe: (id: string | null) => void;
   onSaveRecipe: (recipe: Recipe) => void;
@@ -117,7 +119,7 @@ function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   }
   if (filter === 'dark') {
     return (
-      ['15B', '7B', '8B', '9A', '9C', '10B', '32A'].includes(r.styleId) ||
+      ['15B', '20C', '7B', '8B', '9A', '9C', '10B', '32A'].includes(r.styleId) ||
       hay.includes('stout') ||
       hay.includes('porter') ||
       hay.includes('altbier') ||
@@ -209,6 +211,7 @@ const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 export const RecipesView: React.FC<RecipesViewProps> = ({
   recipes,
   equipment,
+  onChangeEquipment,
   selectedRecipeId,
   onSelectRecipe,
   onSaveRecipe,
@@ -429,6 +432,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
       <RecipeEditor
         recipe={selectedRecipe}
         equipment={equipment}
+        onChangeEquipment={onChangeEquipment}
         onBack={() => onSelectRecipe(null)}
         onChange={onSaveRecipe}
         onDelete={() => {
@@ -867,6 +871,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
 interface RecipeEditorProps {
   recipe: Recipe;
   equipment: EquipmentProfile;
+  onChangeEquipment: (eq: EquipmentProfile) => void;
   onBack: () => void;
   onChange: (recipe: Recipe) => void;
   onDelete: () => void;
@@ -923,6 +928,7 @@ const StyleBar: React.FC<{
 const RecipeEditor: React.FC<RecipeEditorProps> = ({
   recipe,
   equipment,
+  onChangeEquipment,
   onBack,
   onChange,
   onDelete,
@@ -930,6 +936,7 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
   onStartBatch,
 }) => {
   const [showLogoPicker, setShowLogoPicker] = useState(false);
+  const [customScaleL, setCustomScaleL] = useState(String(recipe.batchSizeL));
   const [logoUrlInput, setLogoUrlInput] = useState(
     recipe.imageUrl && !recipe.imageUrl.startsWith('data:') ? recipe.imageUrl : ''
   );
@@ -958,20 +965,15 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
     e.target.value = '';
   };
 
-  const scaleToVolume = (newVolumeL: number) => {
-    if (newVolumeL <= 1 || recipe.batchSizeL <= 0) return;
-    const factor = newVolumeL / recipe.batchSizeL;
-    update({
-      batchSizeL: newVolumeL,
-      fermentables: recipe.fermentables.map((f) => ({
-        ...f,
-        amountKg: Math.round(f.amountKg * factor * 100) / 100,
-      })),
-      hops: recipe.hops.map((h) => ({
-        ...h,
-        amountGrams: Math.round(h.amountGrams * factor),
-      })),
-    });
+  const scaleToVolume = (newVolumeL: number, matchEquipmentEff = false) => {
+    if (newVolumeL < 2 || recipe.batchSizeL <= 0) return;
+    const scaled = scaleRecipeToVolume(
+      recipe,
+      newVolumeL,
+      matchEquipmentEff ? equipment.brewhouseEfficiency : undefined
+    );
+    onChange(scaled);
+    setCustomScaleL(String(scaled.batchSizeL));
   };
 
   const totalGrain = recipe.fermentables.reduce((s, f) => s + f.amountKg, 0);
@@ -1214,40 +1216,189 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
             </div>
           </div>
 
-          {/* G30 Live Water Summary Box */}
-          <div className="rounded-xl border border-amber-500/20 bg-[#14110f] p-3.5 text-xs">
-            <div className="mb-2 flex items-center justify-between font-semibold text-amber-300">
-              <span>Grainfather G30 Wasserplan</span>
-              <span>{g30.totalWaterL.toFixed(1)} L ges.</span>
+          {/* Active Kettle Water & Anti-Boilover Summary Box */}
+          <div className="glass-inset rounded-2xl border-amber-500/20 p-3.5 text-xs space-y-2.5">
+            <div className="flex items-center justify-between font-semibold text-amber-300">
+              <span className="truncate">{equipment.name}</span>
+              <span className="metric-num shrink-0">{g30.totalWaterL.toFixed(1)} L ges.</span>
             </div>
-            <div className="grid grid-cols-2 gap-y-1.5 text-stone-300">
-              <span className="text-stone-400">Hauptguss:</span>
-              <span className="text-right font-semibold">{g30.mashWaterL.toFixed(1)} L</span>
-              <span className="text-stone-400">Nachguss:</span>
-              <span className="text-right font-semibold">{g30.spargeWaterL.toFixed(1)} L</span>
-              <span className="text-stone-400">Einmaischen:</span>
-              <span className="text-right font-semibold text-amber-300">{g30.strikeTempC.toFixed(1)} °C</span>
-              <span className="text-stone-400">Pfannevoll:</span>
-              <span className="text-right font-semibold">{g30.preBoilVolumeL.toFixed(1)} L</span>
-              <span className="text-stone-400">Maischevolumen:</span>
-              <span className="text-right font-semibold">{g30.mashVolumeWithGrainL.toFixed(1)} / 30 L</span>
+
+            {/* Quick Equipment Toggle right inside Recipe */}
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-900/90 p-0.5 text-[10px] font-semibold">
+              {EQUIPMENT_PRESETS.map((preset) => {
+                const active = equipment.id === preset.id || equipment.name === preset.name;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChangeEquipment({ ...preset })}
+                    className={`rounded-md py-1 transition ${
+                      active ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {preset.id === 'speidel-bm10' ? 'Speidel BM 10L' : 'Grainfather G30'}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-y-1 text-zinc-300">
+              <span className="text-zinc-400">Hauptguss:</span>
+              <span className="metric-num text-right font-semibold">{g30.mashWaterL.toFixed(1)} L</span>
+              <span className="text-zinc-400">Nachguss:</span>
+              <span className="metric-num text-right font-semibold">{g30.spargeWaterL.toFixed(1)} L</span>
+              <span className="text-zinc-400">Einmaischen:</span>
+              <span className="metric-num text-right font-semibold text-amber-300">{g30.strikeTempC.toFixed(1)} °C</span>
+              <span className="text-zinc-400">Pfannevoll:</span>
+              <span className={`metric-num text-right font-bold ${g30.isOverBoilLimit ? 'text-rose-400' : 'text-emerald-400'}`}>
+                {g30.preBoilVolumeL.toFixed(1)} / {g30.maxSafePreBoilL.toFixed(1)} L
+              </span>
+              <span className="text-zinc-400">Überkoch-Platz:</span>
+              <span className={`metric-num text-right font-semibold ${g30.isOverBoilLimit ? 'text-rose-400' : 'text-sky-300'}`}>
+                {g30.boilHeadroomRemainingL >= 0
+                  ? `+${g30.boilHeadroomRemainingL.toFixed(1)} L Freibord`
+                  : `${g30.boilHeadroomRemainingL.toFixed(1)} L ÜBERLAUF!`}
+              </span>
             </div>
           </div>
         </div>
 
-        {g30.warnings.length > 0 && (
-          <div className="mt-3 space-y-1">
-            {g30.warnings.map((w, idx) => (
-              <div
-                key={idx}
-                className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
-                {w}
+        {/* Dedicated Anti-Boilover & Kettle Scaler Bar */}
+        <div
+          className={`mt-4 rounded-2xl border p-4 text-xs ${
+            g30.warnings.length > 0
+              ? 'border-rose-500/40 bg-rose-500/10'
+              : 'border-emerald-500/25 bg-emerald-500/[0.06]'
+          }`}
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 font-bold text-white">
+                {g30.warnings.length > 0 ? (
+                  <>
+                    <AlertTriangle className="h-4 w-4 text-rose-400" />
+                    <span className="text-rose-200">
+                      Überkoch- / Kessel-Skalierer ({equipment.name})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" />
+                    <span className="text-emerald-200">
+                      Kessel-Check OK – kein Überkochen im {equipment.name}
+                    </span>
+                  </>
+                )}
               </div>
-            ))}
+              <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+                {[
+                  {
+                    label: 'Pfannevoll (Überkochschutz)',
+                    val: g30.preBoilVolumeL,
+                    max: g30.maxSafePreBoilL,
+                    unit: 'L',
+                    over: g30.isOverBoilLimit,
+                  },
+                  {
+                    label: 'Maischevolumen',
+                    val: g30.mashVolumeWithGrainL,
+                    max: g30.maxSafeMashL,
+                    unit: 'L',
+                    over: g30.isOverMashLimit,
+                  },
+                  {
+                    label: 'Malzrohr-Limit',
+                    val: g30.grainKg,
+                    max: equipment.maxGrainBillKg,
+                    unit: 'kg',
+                    over: g30.isOverGrainLimit,
+                  },
+                ].map((bar) => {
+                  const pct = Math.min(100, Math.max(0, (bar.val / Math.max(0.1, bar.max)) * 100));
+                  return (
+                    <div key={bar.label} className="rounded-xl bg-zinc-950/65 px-2.5 py-2">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-zinc-400">{bar.label}</span>
+                        <span className={`metric-num font-bold ${bar.over ? 'text-rose-400' : 'text-emerald-300'}`}>
+                          {bar.val.toFixed(1)} / {bar.max.toFixed(1)} {bar.unit}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            bar.over
+                              ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                              : pct > 85
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 1-Click Safe Scaler + Quick Target Liters */}
+            <div className="flex flex-col gap-2 lg:items-end">
+              {g30.warnings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scaleToVolume(g30.recommendedSafeBatchL, true)}
+                  className="btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+                >
+                  <Flame className="h-3.5 w-3.5" />
+                  Sicher skalieren → {g30.recommendedSafeBatchL.toFixed(1)} L (Kein Überkochen!)
+                </button>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] text-zinc-400">Skalieren auf:</span>
+                {[8, 10, 15, 20, 23].map((vol) => (
+                  <button
+                    key={vol}
+                    type="button"
+                    onClick={() => scaleToVolume(vol)}
+                    className={`metric-num rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${
+                      Math.abs(recipe.batchSizeL - vol) < 0.25
+                        ? 'border-amber-400 bg-amber-500/25 text-amber-200'
+                        : 'border-white/10 bg-zinc-950/60 text-zinc-300 hover:border-amber-400/50'
+                    }`}
+                  >
+                    {vol} L
+                  </button>
+                ))}
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="2"
+                    max="60"
+                    value={customScaleL}
+                    onChange={(e) => setCustomScaleL(e.target.value)}
+                    className="metric-num w-14 rounded-lg border border-white/15 bg-zinc-950/80 px-1.5 py-1 text-right text-[11px] text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => scaleToVolume(Number(customScaleL))}
+                    className="rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-white hover:bg-white/20"
+                  >
+                    L anwenden
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-        )}
+
+          {g30.warnings.length > 0 && (
+            <div className="mt-2.5 space-y-1 border-t border-rose-500/20 pt-2 text-[11px] text-rose-200">
+              {g30.warnings.map((w, idx) => (
+                <div key={idx}>• {w}</div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* BJCP Range Gauges */}
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-5">

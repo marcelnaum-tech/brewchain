@@ -798,5 +798,188 @@ export const COMMUNITY_RECIPES: Recipe[] = [
     ],
     createdAt: '2026-11-27T20:20:00Z',
     updatedAt: '2026-11-27T20:20:00Z'
+  },
+
+  // ===================== IMPERIAL & PASTRY STOUTS (LERVIG 3 BEAN / OMNIPOLLO NOA) =====================
+  {
+    id: 'rec-lervig-3-bean-stout',
+    name: 'Lervig 3 Bean Stout Stil (Tonka · Vanille · Kakao)',
+    styleId: '20C',
+    styleName: 'Imperial / Pastry Stout',
+    author: 'Lervig × Way Beer Inspiriert',
+    source: 'Imperial & Pastry Stout Kollektion',
+    imageUrl: logo('dark-stout'),
+    tags: ['Stout', 'Imperial Stout', 'Pastry', 'Lervig', 'Tonka', 'Dunkel'],
+    batchSizeL: 16,
+    boilTimeMin: 90,
+    efficiencyPercent: 65,
+    fermentationTempC: 19,
+    carbonationGL: 4.3,
+    description: 'Legendäres 12 % Imperial Stout mit Tonkabohnen (Marzipan/Mandel/Zimt), Bourbon-Vanille und gerösteten Kakaonibs – tiefschwarz, samtig und wärmend.',
+    notes: 'Auf 16 L skaliert, damit die Schüttung (8,4 kg) sicher ins G30-Malzrohr passt! Für den Speidel Braumeister 10L einfach oben auf „Sicher skalieren“ klicken (oder 50 % durch dunkles Malzextrakt ersetzen). Tonkabohnen sparsam dosieren (max. 1–1,5 Bohnen fein reiben) und zusammen mit Kakaonibs & Vanille 4 Tage in etwas Wodka einlegen, dann in die Nachgärung geben. Mind. 2–3 Monate reifen lassen!',
+    waterTargetProfileId: 'stout',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner / Maris Otter Basismalz', amountKg: 5.7, ebc: 4.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Münchner Malz Typ II', amountKg: 1.0, ebc: 23, yieldPercent: 80, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken (zart)', amountKg: 0.5, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'CaraAmber / Crystal 60L', amountKg: 0.35, ebc: 120, yieldPercent: 74, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Special B', amountKg: 0.35, ebc: 300, yieldPercent: 72, type: 'Spezialmalz' },
+      { id: 'f6', name: 'Chocolate Malt', amountKg: 0.28, ebc: 900, yieldPercent: 68, type: 'Spezialmalz' },
+      { id: 'f7', name: 'Carafa Spezial III (entspelzt)', amountKg: 0.25, ebc: 1300, yieldPercent: 65, type: 'Spezialmalz' },
+      { id: 'f8', name: 'Brauner Rohrzucker / Dextrose (Koch-Ende)', amountKg: 0.4, ebc: 15, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Magnum', amountGrams: 30, alphaAcid: 12.5, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'SafAle US-05 / Lallemand Nottingham', lab: 'Fermentis / Lallemand', attenuation: 77, amount: '3 Päckchen (34 g) + Hefenährsalz', tempMinC: 18, tempMaxC: 21, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast (Vollmundig)', tempC: 68, durationMin: 70 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Hefenährsalz', amount: '4 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Kakaonibs (geröstet, in Wodka)', amount: '160 g', use: 'Gärung', time: 'Nachgärung 7–10 Tage' },
+      { id: 'mi4', name: 'Bourbon-Vanilleschoten (aufgekratzt)', amount: '3 Stk', use: 'Gärung', time: 'Nachgärung 7–10 Tage' },
+      { id: 'mi5', name: 'Tonkabohnen (fein gerieben, max.!)', amount: '1,5 Stk', use: 'Gärung', time: 'Nachgärung 5–7 Tage (abschmecken!)' }
+    ],
+    createdAt: '2026-11-27T21:05:00Z',
+    updatedAt: '2026-11-27T21:05:00Z'
+  },
+  {
+    id: 'rec-omnipollo-noa-stout',
+    name: 'Omnipollo Noa – Pecan Mud Cake Stout Stil',
+    styleId: '20C',
+    styleName: 'Imperial / Pastry Stout',
+    author: 'Omnipollo Noa Inspiriert',
+    source: 'Imperial & Pastry Stout Kollektion',
+    imageUrl: logo('dark-stout'),
+    tags: ['Stout', 'Imperial Stout', 'Pastry', 'Omnipollo', 'Noa', 'Pecan', 'Dunkel'],
+    batchSizeL: 16,
+    boilTimeMin: 75,
+    efficiencyPercent: 66,
+    fermentationTempC: 19,
+    carbonationGL: 4.2,
+    description: 'Schwedisches Kult-Dessert-Stout (11 % ABV) wie flüssiger Pekannuss-Schokokuchen: dick, süß-cremig mit Laktose, dunklem Kandissirup, Pecan & Vanille.',
+    notes: 'Maische-Temperatur hoch (68–69 °C) halten für ölig-süßen Körper! Pekannüsse bei 160 °C 12 min rösten, gut auf Küchenpapier entfetten (schont den Schaum) oder natürliches Pekannuss-Aroma beim Abfüllen dosieren. Bei unserem weichen Roetgen-Wasser 2–3 g Natron zur Maische geben (pH-Puffer).',
+    waterTargetProfileId: 'stout',
+    fermentables: [
+      { id: 'f1', name: 'Maris Otter Pale Ale Malz', amountKg: 5.1, ebc: 5.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Haferflocken', amountKg: 0.6, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f3', name: 'Münchner Malz Typ II', amountKg: 0.45, ebc: 23, yieldPercent: 80, type: 'Basismalz' },
+      { id: 'f4', name: 'CaraMünch III / Crystal 120L', amountKg: 0.45, ebc: 150, yieldPercent: 74, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Chocolate Malt', amountKg: 0.3, ebc: 900, yieldPercent: 68, type: 'Spezialmalz' },
+      { id: 'f6', name: 'Special B', amountKg: 0.22, ebc: 300, yieldPercent: 72, type: 'Spezialmalz' },
+      { id: 'f7', name: 'Carafa Spezial III', amountKg: 0.22, ebc: 1300, yieldPercent: 65, type: 'Spezialmalz' },
+      { id: 'f8', name: 'Laktose / Milchzucker (15 min Kochen)', amountKg: 0.45, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f9', name: 'Dunkler Kandissirup / Muscovado-Zucker', amountKg: 0.4, ebc: 120, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Magnum', amountGrams: 34, alphaAcid: 12.5, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'SafAle US-05 / SafAle S-04', lab: 'Fermentis', attenuation: 73, amount: '3 Päckchen + Hefenährsalz', tempMinC: 18, tempMaxC: 21, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Hohe Kombirast (Mud-Cake Körper)', tempC: 69, durationMin: 65 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Pekannüsse (geröstet & entfettet) oder Extrakt', amount: '250 g', use: 'Gärung', time: 'Nachgärung 6 Tage' },
+      { id: 'mi3', name: 'Bourbon-Vanilleschoten (in Wodka)', amount: '3 Stk', use: 'Gärung', time: 'Nachgärung 7 Tage' },
+      { id: 'mi4', name: 'Kakaonibs (geröstet)', amount: '110 g', use: 'Gärung', time: 'Nachgärung 7 Tage' }
+    ],
+    createdAt: '2026-11-27T21:10:00Z',
+    updatedAt: '2026-11-27T21:10:00Z'
+  },
+  {
+    id: 'rec-kbs-bourbon-coffee-stout',
+    name: 'Bourbon Espresso Chocolate Imperial Stout (KBS-Stil)',
+    styleId: '20C',
+    styleName: 'Imperial / Pastry Stout',
+    author: 'Founders KBS Inspiriert',
+    source: 'Imperial & Pastry Stout Kollektion',
+    imageUrl: logo('dark-stout'),
+    tags: ['Stout', 'Imperial Stout', 'Bourbon', 'Kaffee', 'Dunkel'],
+    batchSizeL: 17,
+    boilTimeMin: 75,
+    efficiencyPercent: 67,
+    fermentationTempC: 19,
+    carbonationGL: 4.4,
+    description: 'Kraftvolles 10,5 % Coffee-Chocolate Imperial Stout gereift auf in Bourbon getränkten Eichenholzchips mit frischem Espresso-Cold-Brew.',
+    notes: 'Eichenholzchips (Medium Toast) 2 Wochen vorher in gutem Bourbon einlegen. Espresso als kalten Cold-Brew erst beim Abfüllen nach Geschmack zugeben – niemals mitkochen (wird sonst bitter)!',
+    waterTargetProfileId: 'stout',
+    fermentables: [
+      { id: 'f1', name: 'Maris Otter Pale Ale Malz', amountKg: 5.8, ebc: 5.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Haferflocken', amountKg: 0.65, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f3', name: 'Chocolate Malt', amountKg: 0.4, ebc: 900, yieldPercent: 68, type: 'Spezialmalz' },
+      { id: 'f4', name: 'Röstgerste', amountKg: 0.25, ebc: 1100, yieldPercent: 60, type: 'Spezialmalz' },
+      { id: 'f5', name: 'CaraMünch II', amountKg: 0.35, ebc: 120, yieldPercent: 74, type: 'Spezialmalz' },
+      { id: 'f6', name: 'Dextrose / Brauner Zucker', amountKg: 0.3, ebc: 10, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Columbus (CTZ)', amountGrams: 38, alphaAcid: 14.5, timeMinutes: 60, use: 'Kochen', form: 'Pellet' },
+      { id: 'h2', name: 'Willamette / Fuggle', amountGrams: 25, alphaAcid: 5.0, timeMinutes: 15, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'SafAle US-05', lab: 'Fermentis', attenuation: 78, amount: '3 Päckchen', tempMinC: 18, tempMaxC: 21, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast', tempC: 67, durationMin: 65 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Eichenholz-Chips in Bourbon getränkt', amount: '50 g', use: 'Gärung', time: '2–3 Wochen Nachgärung' },
+      { id: 'mi2', name: 'Espresso Cold-Brew (frisch)', amount: '300 ml', use: 'Abfüllung', time: 'Beim Abfüllen nach Geschmack' },
+      { id: 'mi3', name: 'Kakaonibs (geröstet)', amount: '120 g', use: 'Gärung', time: 'Nachgärung 7 Tage' }
+    ],
+    createdAt: '2026-11-27T21:15:00Z',
+    updatedAt: '2026-11-27T21:15:00Z'
+  },
+  {
+    id: 'rec-coconut-bounty-pastry-stout',
+    name: 'Coconut Bounty Pastry Stout (Kokos · Schoko)',
+    styleId: '20C',
+    styleName: 'Imperial / Pastry Stout',
+    author: 'Brewchain Pastry Stout Kollektion',
+    source: 'Imperial & Pastry Stout Kollektion',
+    imageUrl: logo('dark-stout'),
+    tags: ['Stout', 'Imperial Stout', 'Pastry', 'Kokos', 'Schoko', 'Dunkel'],
+    batchSizeL: 18,
+    boilTimeMin: 75,
+    efficiencyPercent: 68,
+    fermentationTempC: 19,
+    carbonationGL: 4.3,
+    description: 'Schokoladen-Kokos-Traum (9,3 % ABV) mit reichlich gerösteten Kokoschips, Laktose, Kakaonibs und Bourbon-Vanille.',
+    notes: 'Perfekt auch für den Speidel Braumeister 10L (oben einfach auf „Sicher skalieren“ klicken – dann werden Malze, Hopfen, Kokos & Kakaonibs automatisch perfekt für 10 L umgerechnet!).',
+    waterTargetProfileId: 'stout',
+    fermentables: [
+      { id: 'f1', name: 'Maris Otter Pale Ale Malz', amountKg: 5.1, ebc: 5.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Haferflocken', amountKg: 0.6, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f3', name: 'CaraMünch II', amountKg: 0.4, ebc: 120, yieldPercent: 74, type: 'Spezialmalz' },
+      { id: 'f4', name: 'Chocolate Malt', amountKg: 0.35, ebc: 900, yieldPercent: 68, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Carafa Spezial III', amountKg: 0.2, ebc: 1300, yieldPercent: 65, type: 'Spezialmalz' },
+      { id: 'f6', name: 'Laktose / Milchzucker', amountKg: 0.45, ebc: 0, yieldPercent: 76, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Magnum', amountGrams: 30, alphaAcid: 12.5, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'SafAle S-04 / US-05', lab: 'Fermentis', attenuation: 75, amount: '2 Päckchen', tempMinC: 18, tempMaxC: 21, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast (Vollmundig)', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Kokoschips (geröstet & entfettet)', amount: '350 g', use: 'Gärung', time: 'Nachgärung 4 Tage im Beutel' },
+      { id: 'mi2', name: 'Kakaonibs', amount: '120 g', use: 'Gärung', time: 'Nachgärung 7 Tage' },
+      { id: 'mi3', name: 'Bourbon-Vanilleschoten', amount: '2 Stk', use: 'Gärung', time: 'Nachgärung 7 Tage' }
+    ],
+    createdAt: '2026-11-27T21:20:00Z',
+    updatedAt: '2026-11-27T21:20:00Z'
   }
 ];

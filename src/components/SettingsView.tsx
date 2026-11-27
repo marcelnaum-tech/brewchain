@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, ExternalLink, Flame, RefreshCw, RotateCcw, Smartphone, Sparkles, Upload } from 'lucide-react';
 import { AiProvider, AiSettings, AppState, EquipmentProfile } from '../types/brewing';
-import { DEFAULT_GRAINFATHER_G30 } from '../data/defaults';
+import { DEFAULT_GRAINFATHER_G30, EQUIPMENT_PRESETS, SPEIDEL_BRAUMEISTER_10L } from '../data/defaults';
 import { downloadTextFile } from '../lib/storage';
 import { AvailableGeminiModel, callAiAssistant, fetchAvailableGeminiModels } from '../lib/aiClient';
 
@@ -94,26 +94,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">Grainfather G30 Profil & Einstellungen</h1>
+        <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">Brauanlage (G30 / Speidel BM 10L) &amp; Setup</h1>
         <p className="text-xs text-stone-400">
-          Kalibriere deine Anlage, wähle optional dein KI-Modell und sichere deine kompletten Braudaten
+          Wähle deine Anlage (Grainfather G30 oder Speidel Braumeister 10L), kalibriere Überkoch-Freibord, KI-Modell &amp; Backups
         </p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Equipment Profile */}
         <div className="glass-card space-y-4 rounded-3xl p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-100">
               <Flame className="h-4 w-4 text-amber-400" />
-              Ausrüstungsprofil (Grainfather G30)
+              Aktive Brauanlage wählen
             </h2>
-            <button
-              onClick={() => onUpdateEquipment({ ...DEFAULT_GRAINFATHER_G30 })}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-700 px-2.5 py-1 text-[11px] text-stone-300 hover:bg-stone-800"
-            >
-              <RotateCcw className="h-3 w-3" /> G30 Standard
-            </button>
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => onUpdateEquipment({ ...DEFAULT_GRAINFATHER_G30 })}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-700 px-2 py-1 text-[10px] text-stone-300 hover:bg-stone-800"
+              >
+                <RotateCcw className="h-3 w-3" /> G30
+              </button>
+              <button
+                onClick={() => onUpdateEquipment({ ...SPEIDEL_BRAUMEISTER_10L })}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-700 px-2 py-1 text-[10px] text-stone-300 hover:bg-stone-800"
+              >
+                <RotateCcw className="h-3 w-3" /> BM 10L
+              </button>
+            </div>
+          </div>
+
+          {/* Preset Selector Cards */}
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            {EQUIPMENT_PRESETS.map((preset) => {
+              const selected =
+                eq.id === preset.id ||
+                (!eq.id && preset.id === 'grainfather-g30') ||
+                eq.name === preset.name;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onUpdateEquipment({ ...preset })}
+                  className={`rounded-2xl border p-3 text-left transition ${
+                    selected
+                      ? 'border-amber-400/60 bg-amber-500/15 text-amber-100 shadow-md shadow-amber-500/10'
+                      : 'border-white/[0.08] bg-zinc-950/60 text-zinc-300 hover:border-white/20'
+                  }`}
+                >
+                  <div className="font-bold">{preset.id === 'speidel-bm10' ? 'Speidel BM 10L' : 'Grainfather G30'}</div>
+                  <div className="mt-1 text-[10px] text-zinc-400">
+                    Kessel {preset.kettleVolumeL} L · Ziel {preset.batchVolumeL} L · max. {preset.maxGrainBillKg} kg Malz
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
@@ -126,23 +161,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             {[
-              { key: 'kettleVolumeL', label: 'Kesselvolumen (L)', step: '1' },
+              { key: 'kettleVolumeL', label: 'Kesselvolumen gesamt (L)', step: '0.5' },
+              { key: 'boilHeadroomL', label: 'Überkoch-Freibord / Reserve (L)', step: '0.2' },
               { key: 'batchVolumeL', label: 'Standard Ausschlagwürze (L)', step: '0.5' },
+              { key: 'maxGrainBillKg', label: 'Max. Malzrohr-Schüttung (kg)', step: '0.1' },
               { key: 'mashTunDeadspaceL', label: 'Totraum unter Malzrohr (L)', step: '0.1' },
               { key: 'waterToGrainRatio', label: 'Hauptguss-Verhältnis (L/kg)', step: '0.1' },
               { key: 'grainAbsorptionLPerKg', label: 'Malz-Wasserbindung (L/kg)', step: '0.05' },
               { key: 'boilOffRateLPerHour', label: 'Verdampfungsrate (L/h)', step: '0.1' },
               { key: 'trubChillerLossL', label: 'Trub- & Kühlerverlust (L)', step: '0.1' },
               { key: 'brewhouseEfficiency', label: 'Sudhausausbeute (%)', step: '1' },
-              { key: 'maxGrainBillKg', label: 'Max. Schüttung (kg)', step: '0.5' },
-              { key: 'grainTempC', label: 'Malztemperatur (°C)', step: '1' },
             ].map((f) => (
               <div key={f.key}>
                 <label className="text-stone-400">{f.label}</label>
                 <input
                   type="number"
                   step={f.step}
-                  value={eq[f.key as keyof EquipmentProfile] as number}
+                  value={(eq[f.key as keyof EquipmentProfile] as number | undefined) ?? (f.key === 'boilHeadroomL' ? 2.5 : 0)}
                   onChange={(e) =>
                     onUpdateEquipment({ ...eq, [f.key]: Number(e.target.value) })
                   }
