@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#292018"/>
+      <stop offset="100%" stop-color="#14110f"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#f59e0b" stroke-opacity="0.25" stroke-width="6"/>
+  <!-- Grainfather kettle / beer glass stylized mark -->
+  <path d="M148 164 h176 v188 a44 44 0 0 1 -44 44 h-88 a44 44 0 0 1 -44 -44 z" fill="url(#amber)"/>
+  <path d="M324 196 h36 a32 32 0 0 1 32 32 v52 a32 32 0 0 1 -32 32 h-36" fill="none" stroke="#f59e0b" stroke-width="26" stroke-linecap="round"/>
+  <!-- Foam crown -->
+  <path d="M136 168 c0 -28 24 -48 52 -44 c12 -22 44 -30 68 -16 c22 -12 54 -2 64 20 c22 2 38 18 38 40 z" fill="#fef3c7"/>
+  <!-- Bubbles -->
+  <circle cx="204" cy="242" r="10" fill="#fef3c7" fill-opacity="0.6"/>
+  <circle cx="252" cy="288" r="14" fill="#fef3c7" fill-opacity="0.45"/>
+  <circle cx="222" cy="332" r="8" fill="#fef3c7" fill-opacity="0.5"/>
+</svg>
