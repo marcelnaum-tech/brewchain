@@ -17,6 +17,7 @@ import {
   Search,
   Sparkles,
   Star,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -35,6 +36,7 @@ import { downloadTextFile } from '../lib/storage';
 import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils';
 import { printRecipeSheet } from '../lib/printRecipe';
 import { MAX_IMPORT_BYTES, sanitizeFilename, sanitizeImageUrl } from '../lib/security';
+import { LabelGeneratorModal } from './LabelGeneratorModal';
 
 interface RecipesViewProps {
   recipes: Recipe[];
@@ -965,6 +967,7 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
   onOpenWater,
 }) => {
   const [showLogoPicker, setShowLogoPicker] = useState(false);
+  const [showLabelGenerator, setShowLabelGenerator] = useState(false);
   const [customScaleL, setCustomScaleL] = useState(String(recipe.batchSizeL));
   const [logoUrlInput, setLogoUrlInput] = useState(
     recipe.imageUrl && !recipe.imageUrl.startsWith('data:') ? recipe.imageUrl : ''
@@ -1010,6 +1013,13 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Action Bar */}
+      {showLabelGenerator && (
+        <LabelGeneratorModal
+          recipe={recipe}
+          equipment={equipment}
+          onClose={() => setShowLabelGenerator(false)}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           onClick={onBack}
@@ -1037,6 +1047,14 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
             title="Zutaten, Brausalze & kompletten Brauprozess als DIN A4 Brauprotokoll drucken oder als PDF speichern"
           >
             <Printer className="h-3.5 w-3.5" /> Drucken
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLabelGenerator(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
+            title="DIN-A4 Flaschenetiketten (0,5 L / 0,33 L) oder 26-mm-Kronkorken-Sticker gestalten & drucken"
+          >
+            <Tag className="h-3.5 w-3.5" /> Etiketten
           </button>
           <button
             onClick={() => setShowLogoPicker((v) => !v)}

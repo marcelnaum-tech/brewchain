@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Activity, Plus, Sparkles, Tag, Trash2, Upload } from 'lucide-react';
 import { Batch, EquipmentProfile, FermentationReading } from '../types/brewing';
 import {
   calculateCarbonation,
@@ -20,6 +20,7 @@ import {
   sgToPlato,
 } from '../lib/brewingMath';
 import { MAX_IMPORT_BYTES, safeJsonParse, safeNumber } from '../lib/security';
+import { LabelGeneratorModal } from './LabelGeneratorModal';
 
 interface FermentationViewProps {
   batches: Batch[];
@@ -53,6 +54,7 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
   const [carbMaxTemp, setCarbMaxTemp] = useState(20);
   const [carbServeTemp, setCarbServeTemp] = useState(5);
   const [carbVol, setCarbVol] = useState(22);
+  const [showLabelModal, setShowLabelModal] = useState(false);
 
   const sensorFileRef = useRef<HTMLInputElement>(null);
 
@@ -201,6 +203,19 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {showLabelModal && (
+        <LabelGeneratorModal
+          recipe={batch.recipeSnapshot}
+          equipment={equipment}
+          batchOverrides={{
+            bottledDate: batch.bottlingDate || new Date().toISOString().slice(0, 10),
+            measuredAbv: currentAbv > 0.2 ? currentAbv : undefined,
+            measuredOgPlato: batch.measuredOGPlato,
+            batchNumber: batch.batchNumber,
+          }}
+          onClose={() => setShowLabelModal(false)}
+        />
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">Gärtracking & Karbonisierung</h1>
@@ -227,6 +242,15 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
           >
             <Upload className="h-3.5 w-3.5 text-sky-400" />
             iSpindel / Tilt CSV/JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLabelModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+            title="DIN-A4 Flaschenetiketten mit den gemessenen Werten dieses Suds drucken"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            Etiketten
           </button>
           <button
             type="button"
