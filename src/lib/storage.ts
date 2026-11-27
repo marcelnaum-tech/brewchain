@@ -6,8 +6,12 @@ import {
   STARTER_INVENTORY,
   STARTER_RECIPES,
 } from '../data/defaults';
+import { safeJsonParse, sanitizeAppState } from './security';
 
 const STORAGE_KEY = 'brewchain_g30_state_v1';
+const AI_KEY_SESSION_STORAGE = 'brewchain_ai_key_session_v1';
+const AI_KEY_LOCAL_STORAGE = 'brewchain_ai_key_local_v1';
+const AI_KEY_REMEMBER_PREF = 'brewchain_ai_key_remember_v1';
 
 const SAMPLE_BATCH: Batch = {
   id: 'batch-sample-1',
@@ -42,6 +46,50 @@ const SAMPLE_BATCH: Batch = {
   inventoryDeducted: false,
 };
 
+export function getRememberApiKeyPref(): boolean {
+  try {
+    return localStorage.getItem(AI_KEY_REMEMBER_PREF) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setRememberApiKeyPref(remember: boolean, currentKey: string): void {
+  try {
+    localStorage.setItem(AI_KEY_REMEMBER_PREF, remember ? '1' : '0');
+    const clean = String(currentKey || '').trim();
+    if (remember) {
+      sessionStorage.removeItem(AI_KEY_SESSION_STORAGE);
+      if (clean) localStorage.setItem(AI_KEY_LOCAL_STORAGE, clean);
+      else localStorage.removeItem(AI_KEY_LOCAL_STORAGE);
+    } else {
+      localStorage.removeItem(AI_KEY_LOCAL_STORAGE);
+      if (clean) sessionStorage.setItem(AI_KEY_SESSION_STORAGE, clean);
+      else sessionStorage.removeItem(AI_KEY_SESSION_STORAGE);
+    }
+  } catch {
+    // ignore storage quota/privacy mode errors
+  }
+}
+
+function loadStoredApiKey(legacyKey?: string): string {
+  try {
+    const sess = sessionStorage.getItem(AI_KEY_SESSION_STORAGE);
+    if (sess) return sess;
+    const loc = localStorage.getItem(AI_KEY_LOCAL_STORAGE);
+    if (loc) return loc;
+    // One-time seamless migration for existing users who saved a key in v1 state
+    if (legacyKey && legacyKey.trim()) {
+      localStorage.setItem(AI_KEY_REMEMBER_PREF, '1');
+      localStorage.setItem(AI_KEY_LOCAL_STORAGE, legacyKey.trim());
+      return legacyKey.trim();
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
 export function createDefaultState(): AppState {
   return {
     equipment: { ...DEFAULT_GRAINFATHER_G30 },
@@ -58,48 +106,75 @@ export function createDefaultState(): AppState {
   };
 }
 
-const CATALOG_VERSION_KEY = 'brewchain_catalog_v5_merged';
+const CATALOG_VERSION_KEY = 'brewchain_catalog_v6_merged';
 
 export function loadAppState(): AppState {
+  const def = createDefaultState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(CATALOG_VERSION_KEY, '1');
-      return createDefaultState();
+      return {
+        ...def,
+        aiSettings: { ...def.aiSettings, apiKey: loadStoredApiKey() },
+      };
     }
-    const parsed = JSON.parse(raw);
-    const def = createDefaultState();
-    const savedWater = parsed.sourceWater;
+    const parsedRaw = safeJsonParse<Record<string, unknown>>(raw, 15 * 1024 * 1024);
+    const sanitized = sanitizeAppState(parsedRaw, def);
+    const savedWater = sanitized.sourceWater;
     const useNewDefaultWater =
       !savedWater ||
       savedWater.id === 'source-default' ||
       savedWater.id === 'source-uebach-palenberg';
 
-    let recipes = Array.isArray(parsed.recipes) ? parsed.recipes : def.recipes;
-    // One-time merge of expanded NEIPA & Craft library for existing users
+    let recipes = sanitized.recipes;
+    // One-time non-destructive merge of expanded Master Brewer & Craft library for existing users
     if (!localStorage.getItem(CATALOG_VERSION_KEY)) {
-      const existingIds = new Set(recipes.map((r: { id: string }) => r.id));
+      const existingIds = new Set(recipes.map((r) => r.id));
       const newOnes = ALL_BUILT_IN_RECIPES.filter((r) => !existingIds.has(r.id));
       recipes = [...recipes, ...newOnes];
       localStorage.setItem(CATALOG_VERSION_KEY, '1');
     }
 
+    const activeApiKey = loadStoredApiKey(sanitized.aiSettings.apiKey);
+
     return {
-      equipment: { ...def.equipment, ...(parsed.equipment || {}) },
+      ...sanitized,
       recipes,
-      batches: Array.isArray(parsed.batches) ? parsed.batches : def.batches,
-      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : def.inventory,
-      sourceWater: useNewDefaultWater ? def.sourceWater : { ...def.sourceWater, ...savedWater },
-      aiSettings: { ...def.aiSettings, ...(parsed.aiSettings || {}) },
+      sourceWater: useNewDefaultWater ? def.sourceWater : savedWater,
+      aiSettings: {
+        ...sanitized.aiSettings,
+        apiKey: activeApiKey,
+      },
     };
   } catch {
-    return createDefaultState();
+    return def;
   }
 }
 
 export function saveAppState(state: AppState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const remember = getRememberApiKeyPref();
+    const key = state.aiSettings.apiKey.trim();
+    if (remember) {
+      if (key) localStorage.setItem(AI_KEY_LOCAL_STORAGE, key);
+      else localStorage.removeItem(AI_KEY_LOCAL_STORAGE);
+      sessionStorage.removeItem(AI_KEY_SESSION_STORAGE);
+    } else {
+      if (key) sessionStorage.setItem(AI_KEY_SESSION_STORAGE, key);
+      else sessionStorage.removeItem(AI_KEY_SESSION_STORAGE);
+      localStorage.removeItem(AI_KEY_LOCAL_STORAGE);
+    }
+
+    // Never persist the secret API key inside the main state JSON blob
+    const stateWithoutSecret: AppState = {
+      ...state,
+      aiSettings: {
+        ...state.aiSettings,
+        apiKey: '',
+      },
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateWithoutSecret));
   } catch (e) {
     console.error('Fehler beim Speichern in localStorage:', e);
   }

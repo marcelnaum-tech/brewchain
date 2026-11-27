@@ -16,6 +16,7 @@ import {
   Printer,
   Search,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   X,
@@ -33,6 +34,7 @@ import { exportRecipeToBeerXml, parseImportedRecipes } from '../lib/recipeImport
 import { downloadTextFile } from '../lib/storage';
 import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils';
 import { printRecipeSheet } from '../lib/printRecipe';
+import { MAX_IMPORT_BYTES, sanitizeFilename, sanitizeImageUrl } from '../lib/security';
 
 interface RecipesViewProps {
   recipes: Recipe[];
@@ -47,10 +49,20 @@ interface RecipesViewProps {
   onOpenWaterForRecipe: (recipeId: string) => void;
 }
 
-type StyleFilterId = 'all' | 'neipa' | 'smoothie' | 'ipa' | 'lager' | 'wheat' | 'dark' | 'belgian';
+type StyleFilterId =
+  | 'all'
+  | 'favorites'
+  | 'neipa'
+  | 'smoothie'
+  | 'ipa'
+  | 'lager'
+  | 'wheat'
+  | 'dark'
+  | 'belgian';
 
 const STYLE_FILTERS: { id: StyleFilterId; label: string; highlight?: boolean }[] = [
   { id: 'all', label: 'Alle Biere' },
+  { id: 'favorites', label: '★ Favoriten', highlight: true },
   { id: 'neipa', label: 'NEIPA / Hazy', highlight: true },
   { id: 'smoothie', label: 'Smoothie / Sour', highlight: true },
   { id: 'ipa', label: 'IPA & Pale Ale' },
@@ -58,6 +70,12 @@ const STYLE_FILTERS: { id: StyleFilterId; label: string; highlight?: boolean }[]
   { id: 'wheat', label: 'Weißbier / Weizen' },
   { id: 'dark', label: 'Stout & Dunkel' },
   { id: 'belgian', label: 'Belgisch & Spezial' },
+];
+
+const NON_SOUR_STYLE_IDS = [
+  '20C', '15A', '15B', '4A', '5B', '5C', '5D', '3B', '6A', '6C', '7A', '7B',
+  '8A', '8B', '9A', '9C', '10A', '10B', '10C', '11C', '18B', '21A', '21C',
+  '22A', '24A', '25B', '26D', '32A',
 ];
 
 function isNeipa(r: Recipe): boolean {
@@ -68,7 +86,7 @@ function isNeipa(r: Recipe): boolean {
 
 function isSmoothieSour(r: Recipe): boolean {
   if (r.styleId === '27S') return true;
-  if (['20C', '15B', '4A', '5D', '3B', '5B', '6A', '7A', '7B', '8B', '9A', '9C', '10A', '10B', '11C', '18B', '21A', '21C', '22A', '23A', '24A', '25B', '32A'].includes(r.styleId)) {
+  if (r.styleId === '23A' || NON_SOUR_STYLE_IDS.includes(r.styleId)) {
     return false;
   }
   const text = `${r.name} ${r.styleName}`;
@@ -78,7 +96,7 @@ function isSmoothieSour(r: Recipe): boolean {
 function isClassicSour(r: Recipe): boolean {
   if (isSmoothieSour(r)) return false;
   if (r.styleId === '23A') return true;
-  if (['20C', '15B', '4A', '5D', '3B', '5B', '6A', '7A', '7B', '8B', '9A', '9C', '10A', '10B', '11C', '18B', '21A', '21C', '22A', '24A', '25B', '32A'].includes(r.styleId)) {
+  if (NON_SOUR_STYLE_IDS.includes(r.styleId)) {
     return false;
   }
   const text = `${r.name} ${r.styleName}`;
@@ -87,6 +105,7 @@ function isClassicSour(r: Recipe): boolean {
 
 function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   if (filter === 'all') return true;
+  if (filter === 'favorites') return Boolean(r.favorite);
   const text = `${r.name} ${r.styleName}`;
   if (filter === 'neipa') return isNeipa(r);
   if (filter === 'smoothie') return isSmoothieSour(r) || isClassicSour(r);
@@ -98,26 +117,26 @@ function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   }
   if (filter === 'lager') {
     return (
-      ['4A', '5D', '3B', '6A', '5B', '7A', '8B', '9A', '9C', '32A'].includes(r.styleId) ||
-      /\b(pils|pilsner|helles|lager|märzen|kölsch|kellerbier|schwarzbier|doppelbock|rauchbier)\b/i.test(text)
+      ['4A', '5C', '5D', '3B', '6A', '6C', '5B', '7A', '8A', '8B', '9A', '9C', '32A'].includes(r.styleId) ||
+      /\b(pils|pilsner|helles|export|lager|märzen|maibock|kölsch|kellerbier|schwarzbier|doppelbock|rauchbier)\b/i.test(text)
     );
   }
   if (filter === 'wheat') {
     return (
-      ['10A', '10B', '23A'].includes(r.styleId) ||
-      /\b(weizen|weißbier|witbier|berliner\s+weisse|dunkelweizen)\b/i.test(text)
+      ['10A', '10B', '10C', '23A'].includes(r.styleId) ||
+      /\b(weizen|weizenbock|weißbier|witbier|berliner\s+weisse|dunkelweizen)\b/i.test(text)
     );
   }
   if (filter === 'dark') {
     return (
-      ['15B', '20C', '7B', '8B', '9A', '9C', '10B', '32A'].includes(r.styleId) ||
-      /\b(stout|porter|altbier|doppelbock|schwarzbier|dunkelweizen|dunkles)\b/i.test(text)
+      ['15B', '20C', '7B', '8A', '8B', '9A', '9C', '10B', '10C', '26D', '32A'].includes(r.styleId) ||
+      /\b(stout|porter|altbier|doppelbock|weizenbock|quadrupel|schwarzbier|dunkelweizen|dunkles|dunkel)\b/i.test(text)
     );
   }
   if (filter === 'belgian') {
     return (
-      ['24A', '25B', '11C', '32A'].includes(r.styleId) ||
-      /\b(belgisch|tripel|dubbel|quadrupel|saison|witbier|esb|strong\s+bitter|rauchbier)\b/i.test(text)
+      ['24A', '25B', '26D', '11C', '15A', '32A'].includes(r.styleId) ||
+      /\b(belgisch|trappist|tripel|dubbel|quadrupel|saison|witbier|esb|irish\s+red|strong\s+bitter|rauchbier)\b/i.test(text)
     );
   }
   return true;
@@ -223,6 +242,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
   const filterCounts = useMemo(() => {
     const counts: Record<StyleFilterId, number> = {
       all: recipes.length,
+      favorites: 0,
       neipa: 0,
       smoothie: 0,
       ipa: 0,
@@ -258,8 +278,8 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
     setOnlineLoading(true);
     setOnlineError(null);
     const urls = [
-      'https://cdn.jsdelivr.net/npm/punkapi-db@latest/data/beers.json',
-      'https://unpkg.com/punkapi-db@latest/data/beers.json',
+      'https://cdn.jsdelivr.net/npm/punkapi-db@2.6.0/data/beers.json',
+      'https://unpkg.com/punkapi-db@2.6.0/data/beers.json',
     ];
     for (const url of urls) {
       try {
@@ -321,6 +341,11 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
     if (!file) return;
     setImportError(null);
     setImportSuccess(null);
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportError('Datei ist zu groß (max. 5 MB erlaubt).');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -528,7 +553,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                 key={db.name}
                 href={db.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="glass-inset glass-card-hover flex flex-col justify-between rounded-2xl p-3.5"
               >
                 <div>
@@ -732,6 +757,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             const smoothieBadge = isSmoothieSour(recipe);
             const classicSourBadge = isClassicSour(recipe);
             const hex = ebcToHex(m.ebc);
+            const safeImg = sanitizeImageUrl(recipe.imageUrl);
             return (
               <div
                 key={recipe.id}
@@ -750,9 +776,9 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                 <div className="relative">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3.5">
-                      {recipe.imageUrl ? (
+                      {safeImg ? (
                         <img
-                          src={recipe.imageUrl}
+                          src={safeImg}
                           alt={recipe.name}
                           className="h-13 w-13 shrink-0 rounded-2xl object-cover shadow-lg ring-1 ring-white/20"
                         />
@@ -794,11 +820,25 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                         </div>
                       </div>
                     </div>
-                    {vol.warnings.length > 0 && (
-                      <span title={vol.warnings[0]} className="rounded-lg bg-amber-500/15 p-1.5 text-amber-400">
-                        <AlertTriangle className="h-4 w-4" />
-                      </span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSaveRecipe({ ...recipe, favorite: !recipe.favorite })}
+                        title={recipe.favorite ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}
+                        className={`rounded-lg p-1.5 transition ${
+                          recipe.favorite
+                            ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/35'
+                            : 'text-zinc-500 hover:bg-white/[0.06] hover:text-amber-200'
+                        }`}
+                      >
+                        <Star className={`h-4 w-4 ${recipe.favorite ? 'fill-current' : ''}`} />
+                      </button>
+                      {vol.warnings.length > 0 && (
+                        <span title={vol.warnings[0]} className="rounded-lg bg-amber-500/15 p-1.5 text-amber-400">
+                          <AlertTriangle className="h-4 w-4" />
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {recipe.description && (
@@ -832,7 +872,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                     onClick={() => onSelectRecipe(recipe.id)}
                     className="btn-glass flex-1 rounded-xl py-2.5 text-xs font-semibold"
                   >
-                    Logo &amp; Rechner
+                    Rezept öffnen
                   </button>
                   <button
                     onClick={() => onStartBatch(recipe.id)}
@@ -980,6 +1020,18 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
         </button>
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
+            onClick={() => update({ favorite: !recipe.favorite })}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              recipe.favorite
+                ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
+                : 'border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700'
+            }`}
+          >
+            <Star className={`h-3.5 w-3.5 ${recipe.favorite ? 'fill-current' : ''}`} />
+            {recipe.favorite ? 'Favorit' : 'Merken'}
+          </button>
+          <button
             onClick={() => printRecipeSheet(recipe, equipment, sourceWater)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
             title="Zutaten, Brausalze & kompletten Brauprozess als DIN A4 Brauprotokoll drucken oder als PDF speichern"
@@ -995,7 +1047,7 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
           <button
             onClick={() =>
               downloadTextFile(
-                `${recipe.name.replace(/\s+/g, '_')}.xml`,
+                `${sanitizeFilename(recipe.name)}.xml`,
                 exportRecipeToBeerXml(recipe),
                 'application/xml'
               )
@@ -1088,10 +1140,14 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
                 />
                 <button
                   onClick={() => {
-                    if (logoUrlInput.trim()) {
-                      update({ imageUrl: logoUrlInput.trim() });
-                      setShowLogoPicker(false);
+                    const candidate = sanitizeImageUrl(logoUrlInput);
+                    if (!candidate) {
+                      setLogoError('Bitte gib eine sichere HTTPS-Bild-URL ein (https://...).');
+                      return;
                     }
+                    setLogoError(null);
+                    update({ imageUrl: candidate });
+                    setShowLogoPicker(false);
                   }}
                   className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/25"
                 >
@@ -1132,10 +1188,10 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
                 onClick={() => setShowLogoPicker((v) => !v)}
                 title="Klicken um Bier-Logo oder Bild zu ändern"
                 className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-inner transition hover:border-amber-400"
-                style={{ backgroundColor: recipe.imageUrl ? '#14110f' : ebcToHex(metrics.ebc) }}
+                style={{ backgroundColor: sanitizeImageUrl(recipe.imageUrl) ? '#14110f' : ebcToHex(metrics.ebc) }}
               >
-                {recipe.imageUrl && (
-                  <img src={recipe.imageUrl} alt={recipe.name} className="h-full w-full object-cover" />
+                {sanitizeImageUrl(recipe.imageUrl) && (
+                  <img src={sanitizeImageUrl(recipe.imageUrl)} alt={recipe.name} className="h-full w-full object-cover" />
                 )}
                 <div className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
                   <Camera className="h-5 w-5 text-amber-300" />

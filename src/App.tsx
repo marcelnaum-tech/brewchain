@@ -14,12 +14,13 @@ import { AppState, Batch, Recipe } from './types/brewing';
 import { loadAppState, saveAppState } from './lib/storage';
 import { DashboardView } from './components/DashboardView';
 import { RecipesView } from './components/RecipesView';
-import { BrewDayView } from './components/BrewDayView';
+import { BrewDayView, BrewTimerState, buildBrewDaySteps, formatTime } from './components/BrewDayView';
 import { FermentationView } from './components/FermentationView';
 import { WaterView } from './components/WaterView';
 import { InventoryView } from './components/InventoryView';
 import { AiAssistantView } from './components/AiAssistantView';
 import { SettingsView } from './components/SettingsView';
+import { playBrewAlarm } from './lib/audioAlert';
 
 type NavTab =
   | 'dashboard'
@@ -48,10 +49,49 @@ export default function App() {
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [waterRecipeId, setWaterRecipeId] = useState<string | null>(null);
   const [activeBatchId, setActiveBatchId] = useState<string | null>(() => loadAppState().batches[0]?.id ?? null);
+  const [brewTimer, setBrewTimer] = useState<BrewTimerState>({
+    batchId: null,
+    stepIdx: 0,
+    running: false,
+    endTimeMs: null,
+    remainingSec: 0,
+    firedAlerts: {},
+  });
 
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  // Wall-clock persistent Brew Day timer (keeps counting down & sounding alarms across all tabs & mobile lock screens)
+  useEffect(() => {
+    if (!brewTimer.running || !brewTimer.endTimeMs) return;
+    const id = window.setInterval(() => {
+      setBrewTimer((prev) => {
+        if (!prev.running || !prev.endTimeMs) return prev;
+        const nextRem = Math.max(0, Math.ceil((prev.endTimeMs - Date.now()) / 1000));
+        if (nextRem <= 0) {
+          playBrewAlarm(4);
+          return { ...prev, running: false, endTimeMs: null, remainingSec: 0 };
+        }
+        const batch =
+          state.batches.find((b) => b.id === prev.batchId) ?? state.batches[0] ?? null;
+        const steps = buildBrewDaySteps(batch, state.equipment.name);
+        const curStep = steps[prev.stepIdx];
+        let nextFired = prev.firedAlerts;
+        if (curStep?.alerts) {
+          for (const al of curStep.alerts) {
+            if (nextRem <= al.atRemainingSec && prev.remainingSec > al.atRemainingSec && !nextFired[al.label]) {
+              playBrewAlarm(3);
+              nextFired = { ...nextFired, [al.label]: true };
+            }
+          }
+        }
+        if (nextRem === prev.remainingSec && nextFired === prev.firedAlerts) return prev;
+        return { ...prev, remainingSec: nextRem, firedAlerts: nextFired };
+      });
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [brewTimer.running, brewTimer.endTimeMs, state.batches, state.equipment.name]);
 
   const handleSaveRecipe = (recipe: Recipe) => {
     setState((prev) => {
@@ -203,6 +243,11 @@ export default function App() {
                     {state.recipes.length}
                   </span>
                 )}
+                {item.id === 'brewday' && brewTimer.running && (
+                  <span className="metric-num animate-pulse rounded-md bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/35">
+                    {formatTime(brewTimer.remainingSec)}
+                  </span>
+                )}
                 {item.id === 'fermentation' && activeCount > 0 && (
                   <span className="metric-num rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                     {activeCount}
@@ -242,16 +287,27 @@ export default function App() {
               </div>
             </div>
           </div>
-          <button
-            onClick={() => setTab('settings')}
-            className={`rounded-xl border p-2 transition ${
-              tab === 'settings'
-                ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                : 'border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white'
-            }`}
-          >
-            <Settings className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {brewTimer.running && (
+              <button
+                onClick={() => setTab('brewday')}
+                className="metric-num inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/20 px-2.5 py-1.5 text-xs font-bold text-amber-200"
+              >
+                <Flame className="h-3.5 w-3.5 text-amber-400" />
+                {formatTime(brewTimer.remainingSec)}
+              </button>
+            )}
+            <button
+              onClick={() => setTab('settings')}
+              className={`rounded-xl border p-2 transition ${
+                tab === 'settings'
+                  ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                  : 'border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white'
+              }`}
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+          </div>
         </header>
 
         <main key={tab} className="animate-fade-up mx-auto w-full max-w-7xl flex-1 p-4 pb-28 sm:p-6 lg:px-8 lg:py-7 lg:pb-10">
@@ -289,6 +345,8 @@ export default function App() {
               recipes={state.recipes}
               equipment={state.equipment}
               activeBatchId={activeBatchId}
+              timer={brewTimer}
+              onUpdateTimer={setBrewTimer}
               onSelectBatch={setActiveBatchId}
               onUpdateBatch={handleUpdateBatch}
               onCreateBatch={handleCreateBatch}

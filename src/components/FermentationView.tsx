@@ -14,10 +14,12 @@ import { Batch, EquipmentProfile, FermentationReading } from '../types/brewing';
 import {
   calculateCarbonation,
   calculateRecipeMetrics,
+  correctHydrometerPlato,
   correctRefractometerPlato,
   platoToSg,
   sgToPlato,
 } from '../lib/brewingMath';
+import { MAX_IMPORT_BYTES, safeJsonParse, safeNumber } from '../lib/security';
 
 interface FermentationViewProps {
   batches: Batch[];
@@ -84,23 +86,28 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
     const rawVal = Number(readingValue.replace(',', '.'));
     if (isNaN(rawVal) || rawVal < 0) return;
 
+    const tempParsed = safeNumber(readingTemp, 19, -2, 95);
     const finalPlato =
       readingSource === 'Refraktometer'
         ? correctRefractometerPlato(ogPlato, rawVal)
-        : rawVal > 1 && rawVal < 1.2
-          ? sgToPlato(rawVal)
-          : rawVal;
+        : readingSource === 'Manuell'
+          ? correctHydrometerPlato(rawVal > 1 && rawVal < 1.2 ? sgToPlato(rawVal) : rawVal, tempParsed, 20)
+          : rawVal > 1 && rawVal < 1.2
+            ? sgToPlato(rawVal)
+            : rawVal;
 
     const next: FermentationReading = {
       id: `read-${Date.now()}`,
       timestamp: new Date().toISOString(),
       gravityPlato: Number(finalPlato.toFixed(2)),
-      tempC: Number(readingTemp.replace(',', '.')) || 19,
+      tempC: tempParsed,
       source: readingSource,
       note:
         readingSource === 'Refraktometer'
           ? `${readingNote ? readingNote + ' · ' : ''}Refr. Rohwert: ${rawVal}°Brix`
-          : readingNote || undefined,
+          : readingSource === 'Manuell' && Math.abs(tempParsed - 20) >= 1.5
+            ? `${readingNote ? readingNote + ' · ' : ''}Spindel @ ${tempParsed}°C temp.-korrigiert`
+            : readingNote || undefined,
     };
 
     onUpdateBatch({
@@ -115,45 +122,65 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
   const handleSensorImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      alert('Sensor-Datei ist zu groß (max. 5 MB erlaubt).');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const text = String(reader.result || '').trim();
         const imported: FermentationReading[] = [];
         if (text.startsWith('[') || text.startsWith('{')) {
-          const parsed = JSON.parse(text);
+          const parsed = safeJsonParse<unknown>(text);
           const arr = Array.isArray(parsed) ? parsed : [parsed];
-          for (const row of arr) {
-            const gRaw = Number(row.gravity ?? row.plato ?? row.SG ?? 0);
+          for (const rawRow of arr.slice(0, 20000)) {
+            if (!rawRow || typeof rawRow !== 'object') continue;
+            const row = rawRow as Record<string, unknown>;
+            const gRaw = safeNumber(row.gravity ?? row.plato ?? row.SG, NaN);
+            if (!Number.isFinite(gRaw) || gRaw < -2 || gRaw > 45) continue;
             const gravityPlato = gRaw > 0.9 && gRaw < 1.25 ? sgToPlato(gRaw) : gRaw;
+            const tempVal = safeNumber(row.temperature ?? row.temp ?? row.tempC, 19, -5, 100);
+            const tsRaw = String(row.timestamp ?? row.date ?? '');
+            const ts = !Number.isNaN(Date.parse(tsRaw)) ? new Date(tsRaw).toISOString() : new Date().toISOString();
             imported.push({
               id: `sens-${Math.random().toString(36).slice(2, 8)}`,
-              timestamp: row.timestamp || row.date || new Date().toISOString(),
+              timestamp: ts,
               gravityPlato: Number(gravityPlato.toFixed(2)),
-              tempC: Number(row.temperature ?? row.temp ?? row.tempC ?? 19),
+              tempC: Number(tempVal.toFixed(1)),
               source: 'iSpindel',
             });
           }
         } else {
           // Simple CSV: timestamp,gravity,temp
-          const lines = text.split(/\r?\n/).slice(1);
+          const lines = text.split(/\r?\n/).slice(1, 20001);
           for (const line of lines) {
             const parts = line.split(/[;,]/);
             if (parts.length < 3) continue;
-            const gRaw = Number(parts[1]);
-            if (isNaN(gRaw)) continue;
+            const gRaw = safeNumber(parts[1], NaN);
+            if (!Number.isFinite(gRaw) || gRaw < -2 || gRaw > 45) continue;
             const gravityPlato = gRaw > 0.9 && gRaw < 1.25 ? sgToPlato(gRaw) : gRaw;
+            const tempVal = safeNumber(parts[2], 19, -5, 100);
+            const tsRaw = parts[0]?.trim() || '';
+            const ts = !Number.isNaN(Date.parse(tsRaw)) ? new Date(tsRaw).toISOString() : new Date().toISOString();
             imported.push({
               id: `sens-${Math.random().toString(36).slice(2, 8)}`,
-              timestamp: parts[0] || new Date().toISOString(),
+              timestamp: ts,
               gravityPlato: Number(gravityPlato.toFixed(2)),
-              tempC: Number(parts[2]) || 19,
+              tempC: Number(tempVal.toFixed(1)),
               source: 'iSpindel',
             });
           }
         }
         if (imported.length > 0) {
-          onUpdateBatch({ ...batch, readings: [...batch.readings, ...imported] });
+          // Downsample evenly if > 600 points so Recharts & localStorage stay snappy
+          const maxPoints = 600;
+          const sampled =
+            imported.length > maxPoints
+              ? imported.filter((_, idx) => idx % Math.ceil(imported.length / maxPoints) === 0 || idx === imported.length - 1)
+              : imported;
+          onUpdateBatch({ ...batch, readings: [...batch.readings, ...sampled].slice(-1200) });
         }
       } catch {
         alert('Sensor-Datei konnte nicht gelesen werden (erwartet JSON oder CSV mit timestamp,gravity,temp).');
@@ -163,7 +190,14 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
     e.target.value = '';
   };
 
-  const carb = calculateCarbonation(carbTarget, carbMaxTemp, carbVol, carbServeTemp);
+  const carb = calculateCarbonation(
+    carbTarget,
+    carbMaxTemp,
+    carbVol,
+    carbServeTemp,
+    ogPlato,
+    batch.measuredFGPlato ?? metrics.fgPlato
+  );
 
   return (
     <div className="space-y-5">
@@ -421,7 +455,7 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
                 {Math.round(carb.tableSugarGramsTotal)} g
               </div>
               <div className="text-[11px] text-stone-500">
-                {carb.tableSugarPerLiter.toFixed(1)} g/L · {(carb.tableSugarPerLiter * 0.5).toFixed(1)} g / 0,5L Flasche
+                {carb.tableSugarPerLiter.toFixed(1)} g/L · {(carb.tableSugarPerLiter * 0.5).toFixed(1)} g / 0,5L
               </div>
             </div>
             <div className="rounded-xl bg-[#14110f] p-3">
@@ -430,6 +464,18 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
                 {Math.round(carb.dextroseGramsTotal)} g
               </div>
               <div className="text-[11px] text-stone-500">Rest-CO₂: {carb.residualCo2GL.toFixed(2)} g/L</div>
+            </div>
+            <div className="col-span-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-amber-200">Speise / Ungegorene Würze ({ogPlato.toFixed(1)} °P)</div>
+                  <div className="text-[11px] text-stone-400">Reinheitsgebot-Flaschengärung ohne Zuckerzusatz</div>
+                </div>
+                <div className="text-right">
+                  <div className="metric-num text-lg font-bold text-amber-300">{carb.speiseMlTotal} ml</div>
+                  <div className="metric-num text-[11px] text-stone-400">ca. {carb.speiseMlPer500ml} ml / 0,5L Flasche</div>
+                </div>
+              </div>
             </div>
             <div className="col-span-2 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3">
               <div className="flex items-center justify-between">

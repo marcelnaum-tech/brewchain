@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AppState } from '../types/brewing';
 import { calculateRecipeMetrics, ebcToHex } from '../lib/brewingMath';
+import { sanitizeImageUrl } from '../lib/security';
 
 interface DashboardViewProps {
   state: AppState;
@@ -337,9 +338,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.recipes.slice(0, 6).map((recipe) => {
+          {[...state.recipes]
+            .sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)))
+            .slice(0, 6)
+            .map((recipe) => {
             const m = calculateRecipeMetrics(recipe, state.equipment);
             const hex = ebcToHex(m.ebc);
+            const safeImg = sanitizeImageUrl(recipe.imageUrl);
             return (
               <div
                 key={recipe.id}
@@ -352,9 +357,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      {recipe.imageUrl ? (
+                      {safeImg ? (
                         <img
-                          src={recipe.imageUrl}
+                          src={safeImg}
                           alt={recipe.name}
                           className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
                         />

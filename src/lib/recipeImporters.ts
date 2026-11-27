@@ -1,4 +1,5 @@
 import { Fermentable, HopAddition, HopUse, MashStep, Recipe, YeastAddition } from '../types/brewing';
+import { assertSafeXmlInput, safeJsonParse, sanitizeRecipe } from './security';
 
 function uid(prefix = 'id'): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -17,47 +18,51 @@ export function parseImportedRecipes(rawText: string, filename = ''): Recipe[] {
     return parseBeerXml(trimmed);
   }
 
-  let parsed: any;
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
-  } catch {
+    parsed = safeJsonParse(trimmed);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('zu groß')) throw err;
     throw new Error('Ungültiges Dateiformat. Unterstützt werden BeerXML (.xml), Brewfather (.json), MaischeMalzundMehr (.json) und PunkAPI/DIY Dog (.json).');
   }
 
-  const items = Array.isArray(parsed) ? parsed : [parsed];
+  const items = (Array.isArray(parsed) ? parsed : [parsed]).slice(0, 250);
   const results: Recipe[] = [];
 
-  for (const item of items) {
-    if (!item || typeof item !== 'object') continue;
+  for (const rawItem of items) {
+    if (!rawItem || typeof rawItem !== 'object') continue;
+    const item = rawItem as any;
 
     // 1) Native Brewchain format
     if (Array.isArray(item.fermentables) && item.batchSizeL && item.mashSteps) {
-      results.push({
-        ...item,
-        id: uid('rec'),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
+      results.push(
+        sanitizeRecipe({
+          ...item,
+          id: uid('rec'),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })
+      );
       continue;
     }
 
     // 2) MaischeMalzundMehr (MMuM.json)
     if (item.Malze || item.Ausschlagwuerze || item.Rezeptquelle?.includes('maischemalzundmehr') || item.Name) {
       if (item.Malze || item.Hopfen || item.Ausschlagwuerze) {
-        results.push(parseMmumJson(item));
+        results.push(sanitizeRecipe(parseMmumJson(item)));
         continue;
       }
     }
 
     // 3) Brewfather JSON
     if (item._type === 'recipe' || (item.fermentables && item.equipment) || item.batchSize) {
-      results.push(parseBrewfatherJson(item));
+      results.push(sanitizeRecipe(parseBrewfatherJson(item)));
       continue;
     }
 
     // 4) Punk API / BrewDog DIY Dog JSON
     if (item.ingredients && (item.ingredients.malt || item.ingredients.hops)) {
-      results.push(parsePunkApiJson(item));
+      results.push(sanitizeRecipe(parsePunkApiJson(item)));
       continue;
     }
   }
@@ -372,9 +377,13 @@ function getTagText(el: Element, tag: string, fallback = ''): string {
 }
 
 function parseBeerXml(xmlStr: string): Recipe[] {
+  assertSafeXmlInput(xmlStr);
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlStr, 'application/xml');
-  const recipeNodes = Array.from(doc.getElementsByTagName('RECIPE'));
+  if (doc.getElementsByTagName('parsererror').length > 0) {
+    throw new Error('Ungültige XML-Syntax in der BeerXML-Datei.');
+  }
+  const recipeNodes = Array.from(doc.getElementsByTagName('RECIPE')).slice(0, 200);
   if (recipeNodes.length === 0) {
     throw new Error('Keine <RECIPE>-Elemente in der BeerXML-Datei gefunden.');
   }
@@ -425,7 +434,7 @@ function parseBeerXml(xmlStr: string): Recipe[] {
       durationMin: Number(getTagText(m, 'STEP_TIME', '60')),
     }));
 
-    return {
+    return sanitizeRecipe({
       id: uid('rec'),
       name: getTagText(node, 'NAME', 'BeerXML Rezept'),
       styleId: '4A',
@@ -446,7 +455,7 @@ function parseBeerXml(xmlStr: string): Recipe[] {
       miscs: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 

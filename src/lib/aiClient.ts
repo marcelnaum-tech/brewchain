@@ -1,8 +1,17 @@
 import { AiSettings, AppState, Recipe } from '../types/brewing';
+import { safeJsonParse, sanitizeOllamaUrl, sanitizeRecipe } from './security';
 
 export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
+}
+
+function validateModelId(raw: string, fallback: string): string {
+  const trimmed = String(raw || '').trim() || fallback;
+  if (!/^[a-zA-Z0-9._:-]+$/.test(trimmed)) {
+    throw new Error('Ungültige Modell-ID.');
+  }
+  return trimmed;
 }
 
 const SYSTEM_PROMPT = `Du bist der integrierte KI-Braumeister in der App "Brewchain" für einen Hobbybrauer mit einem Grainfather G30 (30 L Kessel, max. 9 kg Schüttung, 3,5 L Totraum unter dem Malzrohr, typisch 20-23 L Ausschlagwürze).
@@ -56,12 +65,16 @@ export async function callAiAssistant(
   const fullSystem = `${SYSTEM_PROMPT}\n\n${context}`;
 
   if (settings.provider === 'gemini') {
-    if (!settings.apiKey.trim()) throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
-    const model = settings.model.trim() || 'gemini-3.8-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey.trim())}`;
+    const key = settings.apiKey.trim();
+    if (!key) throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
+    const model = validateModelId(settings.model, 'gemini-3.8-flash');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key,
+      },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: fullSystem }] },
         contents: history.map((m) => ({
@@ -77,7 +90,7 @@ export async function callAiAssistant(
 
   if (settings.provider === 'openai') {
     if (!settings.apiKey.trim()) throw new Error('Bitte hinterlege zuerst deinen OpenAI API-Key.');
-    const model = settings.model.trim() || 'gpt-4o-mini';
+    const model = validateModelId(settings.model, 'gpt-4o-mini');
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -99,7 +112,7 @@ export async function callAiAssistant(
 
   if (settings.provider === 'anthropic') {
     if (!settings.apiKey.trim()) throw new Error('Bitte hinterlege zuerst deinen Anthropic API-Key.');
-    const model = settings.model.trim() || 'claude-3-5-sonnet-latest';
+    const model = validateModelId(settings.model, 'claude-3-5-sonnet-latest');
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -120,9 +133,9 @@ export async function callAiAssistant(
     return data.content?.[0]?.text || 'Keine Antwort erhalten.';
   }
 
-  // Local Ollama
-  const base = (settings.ollamaUrl || 'http://localhost:11434').replace(/\/$/, '');
-  const model = settings.model.trim() || 'llama3.1';
+  // Local Ollama (restricted to localhost / private LAN)
+  const base = sanitizeOllamaUrl(settings.ollamaUrl);
+  const model = validateModelId(settings.model, 'llama3.1');
   const res = await fetch(`${base}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -147,10 +160,11 @@ export async function callGeminiWithAudio(
   audioBase64: string,
   mimeType: string
 ): Promise<{ transcript: string; reply: string }> {
-  if (!settings.apiKey.trim()) {
+  const key = settings.apiKey.trim();
+  if (!key) {
     throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
   }
-  const model = settings.model.trim() || 'gemini-3.8-flash';
+  const model = validateModelId(settings.model, 'gemini-3.8-flash');
   const context = buildContextSummary(state);
   const voiceInstruction = `${SYSTEM_PROMPT}
 
@@ -162,7 +176,7 @@ Gib deine Antwort exakt in diesem Format zurück:
 TRANSKRIPT: <kurze wortgetreue Abschrift dessen, was der Nutzer gesagt hat>
 ANTWORT: <deine hilfreiche, klare und gut vorlesbare Antwort auf Deutsch; falls ein Rezept gewünscht wurde, füge am Ende wie gewohnt den \`\`\`json ... \`\`\` Block an>`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey.trim())}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const priorContents = history.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
@@ -171,7 +185,10 @@ ANTWORT: <deine hilfreiche, klare und gut vorlesbare Antwort auf Deutsch; falls 
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key,
+    },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: voiceInstruction }] },
       contents: [
@@ -239,8 +256,10 @@ export async function fetchAvailableGeminiModels(apiKey: string): Promise<Availa
   const key = apiKey.trim();
   if (!key) throw new Error('Bitte zuerst einen Gemini API-Key eintragen.');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(key)}`;
-  const res = await fetch(url);
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100';
+  const res = await fetch(url, {
+    headers: { 'x-goog-api-key': key },
+  });
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error?.message || `Modelle konnten nicht geladen werden (${res.status})`);
@@ -297,30 +316,16 @@ export function extractRecipeFromAiText(text: string): Recipe | null {
   const match = text.match(/```json\s*([\s\S]*?)```/i);
   if (!match) return null;
   try {
-    const obj = JSON.parse(match[1]);
-    if (!obj.name || !Array.isArray(obj.fermentables)) return null;
-    return {
+    const obj = safeJsonParse<Record<string, unknown>>(match[1], 512_000);
+    if (!obj || typeof obj !== 'object' || !obj.name || !Array.isArray(obj.fermentables)) return null;
+    return sanitizeRecipe({
+      ...obj,
       id: `rec-ai-${Date.now()}`,
-      name: obj.name,
-      styleId: obj.styleId || '4A',
-      styleName: obj.styleName || 'KI-Rezept',
       author: obj.author || 'KI-Braumeister',
       source: 'KI-Assistent',
-      batchSizeL: Number(obj.batchSizeL ?? 23),
-      boilTimeMin: Number(obj.boilTimeMin ?? 60),
-      efficiencyPercent: Number(obj.efficiencyPercent ?? 72),
-      fermentationTempC: Number(obj.fermentationTempC ?? 19),
-      carbonationGL: Number(obj.carbonationGL ?? 5.0),
-      description: obj.description || '',
-      notes: obj.notes || '',
-      fermentables: obj.fermentables || [],
-      hops: obj.hops || [],
-      yeasts: obj.yeasts || [],
-      mashSteps: obj.mashSteps?.length ? obj.mashSteps : [{ id: 'm1', name: 'Kombirast', tempC: 66, durationMin: 60 }],
-      miscs: obj.miscs || [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    });
   } catch {
     return null;
   }

@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Node.js 22 einrichten
         uses: actions/setup-node@v4

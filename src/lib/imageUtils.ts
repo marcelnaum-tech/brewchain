@@ -8,16 +8,13 @@ export function compressImageFileToDataUrl(file: File, maxSize = 360): Promise<s
       reject(new Error('Bitte wähle eine gültige Bilddatei (PNG, JPG, WebP oder SVG).'));
       return;
     }
-
-    // Keep tiny SVGs crisp as-is
-    if (file.type === 'image/svg+xml' && file.size < 45_000) {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('SVG konnte nicht gelesen werden.'));
-      reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('Bilddatei ist zu groß (max. 10 MB).'));
       return;
     }
 
+    // All uploaded images (including SVGs) are rendered onto an isolated Canvas and
+    // re-encoded as WebP/JPEG bitmap to strip metadata and neutralize any embedded SVG scripts.
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Bilddatei konnte nicht gelesen werden.'));
     reader.onload = () => {

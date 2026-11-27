@@ -1,6 +1,7 @@
 import { BjcpStyle, EquipmentProfile, InventoryItem, Recipe, WaterProfile } from '../types/brewing';
 import { EXTRA_RECIPES } from './extraRecipes';
 import { COMMUNITY_RECIPES } from './communityRecipes';
+import { MASTER_BREWER_RECIPES } from './masterBrewerRecipes';
 
 export const DEFAULT_GRAINFATHER_G30: EquipmentProfile = {
   id: 'grainfather-g30',
@@ -330,6 +331,78 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ebcMin: 60, ebcMax: 120,
     abvMin: 8.5, abvMax: 13.0,
     description: 'Tiefschwarzes, ölig-vollmundiges Starkbier voller Schokolade, Espresso, Karamell und Dessert-Noten (z. B. Lervig 3 Bean Stout, Omnipollo Noa).'
+  },
+  {
+    id: '5C',
+    code: '5C',
+    name: 'Deutsches Helles Exportbier',
+    category: 'Helle Lagerbiere',
+    ogMin: 1.048, ogMax: 1.056,
+    fgMin: 1.010, fgMax: 1.015,
+    ibuMin: 20, ibuMax: 30,
+    ebcMin: 8, ebcMax: 14,
+    abvMin: 4.8, abvMax: 6.0,
+    description: 'Goldgelbes Dortmunder Exportbier mit ausgewogenem Malzkörper und mineralisch-trockenem Hopfenabgang.'
+  },
+  {
+    id: '6C',
+    code: '6C',
+    name: 'Heller Bock / Maibock',
+    category: 'Starke Lagerbiere',
+    ogMin: 1.064, ogMax: 1.072,
+    fgMin: 1.011, fgMax: 1.018,
+    ibuMin: 23, ibuMax: 35,
+    ebcMin: 12, ebcMax: 22,
+    abvMin: 6.3, abvMax: 7.4,
+    description: 'Kräftiger, heller Frühlingsbock mit feiner Honig-Malznote und eleganter Edelhopfenbittere.'
+  },
+  {
+    id: '8A',
+    code: '8A',
+    name: 'Münchner Dunkel',
+    category: 'Dunkle Lagerbiere',
+    ogMin: 1.048, ogMax: 1.056,
+    fgMin: 1.010, fgMax: 1.016,
+    ibuMin: 18, ibuMax: 28,
+    ebcMin: 28, ebcMax: 55,
+    abvMin: 4.5, abvMax: 5.6,
+    description: 'Kastanienbraunes, brotig-malziges bayerisches oder böhmisches Dunkelbier ohne scharfe Röstbittere.'
+  },
+  {
+    id: '10C',
+    code: '10C',
+    name: 'Weizenbock',
+    category: 'Deutsche Weizenbiere',
+    ogMin: 1.064, ogMax: 1.090,
+    fgMin: 1.015, fgMax: 1.022,
+    ibuMin: 15, ibuMax: 30,
+    ebcMin: 12, ebcMax: 50,
+    abvMin: 6.5, abvMax: 9.0,
+    description: 'Kräftiges Weizen-Starkbier (z. B. Aventinus Stil) mit reifer Banane, Gewürznelke und dunkler Malzfülle.'
+  },
+  {
+    id: '15A',
+    code: '15A',
+    name: 'Irish Red Ale',
+    category: 'Irische Biere',
+    ogMin: 1.036, ogMax: 1.046,
+    fgMin: 1.010, fgMax: 1.014,
+    ibuMin: 18, ibuMax: 28,
+    ebcMin: 18, ebcMax: 28,
+    abvMin: 3.8, abvMax: 5.0,
+    description: 'Rubinrotes, süffiges irisches Ale mit Karamell-Toffee-Note und trockenem Abgang.'
+  },
+  {
+    id: '26D',
+    code: '26D',
+    name: 'Belgisches Dark Strong Ale / Quadrupel',
+    category: 'Belgische Starkbiere',
+    ogMin: 1.075, ogMax: 1.110,
+    fgMin: 1.010, fgMax: 1.024,
+    ibuMin: 20, ibuMax: 35,
+    ebcMin: 24, ebcMax: 75,
+    abvMin: 8.0, abvMax: 12.0,
+    description: 'Komplexes Trappisten-Quadrupel (z. B. Westvleteren 12 Stil) mit dunklem Kandissirup, Trockenfrucht und feiner Würze.'
   }
 ];
 
@@ -621,7 +694,12 @@ export const STARTER_RECIPES: Recipe[] = [
   }
 ];
 
-export const ALL_BUILT_IN_RECIPES: Recipe[] = [...STARTER_RECIPES, ...EXTRA_RECIPES, ...COMMUNITY_RECIPES];
+export const ALL_BUILT_IN_RECIPES: Recipe[] = [
+  ...STARTER_RECIPES,
+  ...EXTRA_RECIPES,
+  ...COMMUNITY_RECIPES,
+  ...MASTER_BREWER_RECIPES,
+];
 
 export const STARTER_INVENTORY: InventoryItem[] = [
   { id: 'inv1', name: 'Pilsner Malz (Weyermann)', category: 'Malz', amount: 18.5, unit: 'kg', minThreshold: 5, ebc: 3.5, supplier: 'Weyermann' },

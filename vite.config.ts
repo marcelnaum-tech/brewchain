@@ -6,6 +6,17 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   base: './',
   plugins: [
+    {
+      name: 'brewchain-dev-csp',
+      apply: 'serve',
+      transformIndexHtml(html) {
+        // Allow Vite React Fast Refresh inline preamble & HMR WebSocket in local dev only;
+        // production dist/index.html keeps strict `script-src 'self'`.
+        return html
+          .replace("script-src 'self';", "script-src 'self' 'unsafe-inline';")
+          .replace("connect-src 'self'", "connect-src 'self' ws: http:");
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

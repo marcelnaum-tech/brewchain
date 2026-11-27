@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Brewchain',
   webDir: 'dist',
   android: {
-    allowMixedContent: true
+    allowMixedContent: false
   },
   server: {
     androidScheme: 'https'

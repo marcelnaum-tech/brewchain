@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, ExternalLink, Flame, RefreshCw, RotateCcw, Smartphone, Sparkles, Upload } from 'lucide-react';
 import { AiProvider, AiSettings, AppState, EquipmentProfile } from '../types/brewing';
 import { DEFAULT_GRAINFATHER_G30, EQUIPMENT_PRESETS, SPEIDEL_BRAUMEISTER_10L } from '../data/defaults';
-import { downloadTextFile } from '../lib/storage';
+import { downloadTextFile, getRememberApiKeyPref, setRememberApiKeyPref } from '../lib/storage';
 import { AvailableGeminiModel, callAiAssistant, fetchAvailableGeminiModels } from '../lib/aiClient';
+import { MAX_IMPORT_BYTES, safeJsonParse, sanitizeAppState } from '../lib/security';
 
 interface SettingsViewProps {
   state: AppState;
@@ -32,6 +33,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [onlyFreeTier, setOnlyFreeTier] = useState(true);
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [rememberKeyLocally, setRememberKeyLocally] = useState<boolean>(() => getRememberApiKeyPref());
+  const [includeApiKeyInBackup, setIncludeApiKeyInBackup] = useState(false);
   const eq = state.equipment;
   const ai = state.aiSettings;
 
@@ -76,15 +79,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      alert('Backup-Datei ist zu groß (max. 5 MB erlaubt).');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || ''));
-        if (!parsed.recipes || !parsed.equipment) throw new Error('Ungültiges Backup.');
-        onRestoreBackup(parsed);
-        alert('Backup erfolgreich wiederhergestellt!');
+        const parsed = safeJsonParse<Record<string, unknown>>(String(reader.result || ''));
+        if (!parsed || !Array.isArray(parsed.recipes) || typeof parsed.equipment !== 'object') {
+          throw new Error('Ungültiges Backup.');
+        }
+        const sanitized = sanitizeAppState(parsed, state);
+        onRestoreBackup({
+          ...sanitized,
+          aiSettings: {
+            ...sanitized.aiSettings,
+            // Preserve local API key if backup had it stripped for security
+            apiKey: sanitized.aiSettings.apiKey || state.aiSettings.apiKey,
+          },
+        });
+        alert('Backup erfolgreich geprüft und wiederhergestellt!');
       } catch {
-        alert('Backup-Datei ungültig.');
+        alert('Backup-Datei ungültig oder beschädigt.');
       }
     };
     reader.readAsText(file);
@@ -237,7 +255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <a
                         href="https://aistudio.google.com/apikey"
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400 hover:text-amber-300"
                       >
                         AI Studio öffnen <ExternalLink className="h-3 w-3" />
@@ -264,6 +282,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {testing ? 'Teste...' : 'Testen'}
                     </button>
                   </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-[11px] text-zinc-400">
+                    <input
+                      type="checkbox"
+                      checked={rememberKeyLocally}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setRememberKeyLocally(next);
+                        setRememberApiKeyPref(next, ai.apiKey);
+                      }}
+                      className="rounded border-stone-600 bg-stone-900 text-amber-500"
+                    />
+                    <span>API-Key dauerhaft auf diesem Gerät merken (sonst nur bis zum Schließen des Tabs)</span>
+                  </label>
                   {ai.provider === 'gemini' && (
                     <div className="space-y-2 pt-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -389,19 +420,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="glass-card space-y-3 rounded-3xl p-5">
+            <div className="glass-card space-y-3 rounded-3xl p-5">
             <h2 className="text-sm font-semibold text-stone-100">Datensicherung (Lokal / Offline)</h2>
             <p className="text-xs text-stone-400">
-              Alle Rezepte, Sude, Gärkurven und Lagerbestände liegen lokal auf deinem Gerät. Exportiere jederzeit ein vollständiges JSON-Backup.
+              Alle Rezepte, Sude, Gärkurven und Lagerbestände liegen lokal auf deinem Gerät. Dein geheimer API-Key wird beim Export standardmäßig <strong>nicht</strong> mitgespeichert.
             </p>
+            <label className="flex cursor-pointer items-center gap-2 text-[11px] text-zinc-400">
+              <input
+                type="checkbox"
+                checked={includeApiKeyInBackup}
+                onChange={(e) => setIncludeApiKeyInBackup(e.target.checked)}
+                className="rounded border-stone-600 bg-stone-900 text-amber-500"
+              />
+              <span>API-Key im Backup einschließen (nur für private verschlüsselte Sicherungen empfohlen)</span>
+            </label>
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() =>
+                onClick={() => {
+                  const exportPayload: AppState = includeApiKeyInBackup
+                    ? state
+                    : {
+                        ...state,
+                        aiSettings: { ...state.aiSettings, apiKey: '' },
+                      };
                   downloadTextFile(
                     `brewchain-backup-${new Date().toISOString().slice(0, 10)}.json`,
-                    JSON.stringify(state, null, 2)
-                  )
-                }
+                    JSON.stringify(exportPayload, null, 2)
+                  );
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-400"
               >
                 <Download className="h-4 w-4" /> Backup exportieren

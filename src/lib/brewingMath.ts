@@ -28,6 +28,40 @@ export function correctRefractometerPlato(ogPlato: number, currentBrix: number):
   return Math.max(0, sgToPlato(sg));
 }
 
+/**
+ * ASBC hydrometer temperature correction (converts °Plato read at `wortTempC` to true °Plato at `calTempC`, default 20 °C).
+ */
+export function correctHydrometerPlato(
+  readingPlato: number,
+  wortTempC: number,
+  calTempC = 20
+): number {
+  if (readingPlato <= 0) return 0;
+  const readingSg = platoToSg(readingPlato);
+  const tF = wortTempC * 1.8 + 32;
+  const cF = calTempC * 1.8 + 32;
+  const poly = (f: number) =>
+    1.00130346 -
+    0.000134722124 * f +
+    0.00000204052596 * f * f -
+    0.00000000232820948 * f * f * f;
+  const correctedSg = readingSg * (poly(tF) / poly(cF));
+  return Math.max(0, sgToPlato(correctedSg));
+}
+
+/**
+ * Returns the percentage (0–100) of Sauermalz / Acidulated Malt in the grain bill.
+ */
+export function getAcidulatedMaltPercent(recipe: Recipe): number {
+  const nonSugar = recipe.fermentables.filter((f) => f.type !== 'Zucker');
+  const totalGrain = nonSugar.reduce((acc, f) => acc + Math.max(0, f.amountKg), 0);
+  if (totalGrain <= 0) return 0;
+  const acidKg = nonSugar
+    .filter((f) => /sauermalz|acidulated/i.test(f.name))
+    .reduce((acc, f) => acc + Math.max(0, f.amountKg), 0);
+  return (acidKg / totalGrain) * 100;
+}
+
 // --- EBC Beer Color Rendering ---
 
 export function ebcToHex(ebc: number): string {
@@ -77,8 +111,10 @@ export function calculateRecipeMetrics(recipe: Recipe, equipment?: EquipmentProf
   const batchL = Math.max(1, recipe.batchSizeL || 23);
   const eff = (recipe.efficiencyPercent || equipment?.brewhouseEfficiency || 72) / 100;
 
-  // Total extract points (metric kg -> extract kg -> °Plato)
-  let totalExtractKg = 0;
+  // Total extract points split into grain, simple fermentable sugars (~98% atten) & unfermentable sugars (Lactose/Maltodextrin: 0% atten)
+  let grainExtractKg = 0;
+  let simpleSugarExtractKg = 0;
+  let unfermentableExtractKg = 0;
   let totalGrainKg = 0;
   let mcu = 0;
 
@@ -86,16 +122,27 @@ export function calculateRecipeMetrics(recipe: Recipe, equipment?: EquipmentProf
     const kg = Math.max(0, f.amountKg);
     const yieldFrac = (f.yieldPercent || 80) / 100;
     const isSugar = f.type === 'Zucker';
+    const isUnfermentable =
+      isSugar && /laktose|milchzucker|lactose|maltodextrin/i.test(f.name);
+
     // Sugars dissolve 100% independent of mash efficiency
-    totalExtractKg += kg * yieldFrac * (isSugar ? 1.0 : eff);
-    if (!isSugar) {
+    const extractKg = kg * yieldFrac * (isSugar ? 1.0 : eff);
+    if (isUnfermentable) {
+      unfermentableExtractKg += extractKg;
+    } else if (isSugar) {
+      simpleSugarExtractKg += extractKg;
+    } else {
+      grainExtractKg += extractKg;
       totalGrainKg += kg;
     }
+
     const lbs = kg * 2.20462;
     const lovibond = (f.ebc || 3) / 1.97;
     const gallons = batchL * 0.264172;
     mcu += (lbs * lovibond) / gallons;
   }
+
+  const totalExtractKg = grainExtractKg + simpleSugarExtractKg + unfermentableExtractKg;
 
   // Approximate wort weight in kg (~batchL * SG) iteratively
   let ogPlato = 0;
@@ -112,22 +159,36 @@ export function calculateRecipeMetrics(recipe: Recipe, equipment?: EquipmentProf
   const srm = mcu > 0 ? 1.4922 * Math.pow(mcu, 0.6859) : 0;
   const ebc = srm * 1.97;
 
-  // Attenuation (yeast avg + mash temp adjustment around 66°C)
+  // Attenuation (yeast avg + mash temp adjustment around 66°C; supports maltose-negative yeasts like LA-01 @ ~15%)
   const avgYeastAtten =
     recipe.yeasts.length > 0
       ? recipe.yeasts.reduce((acc, y) => acc + (y.attenuation || 75), 0) / recipe.yeasts.length
       : 75;
 
-  // Find primary saccharification rest temp (longest step between 60 and 70°C)
-  const sacchSteps = recipe.mashSteps.filter((s) => s.tempC >= 60 && s.tempC <= 70);
+  const isLowAttenYeast = avgYeastAtten <= 35;
+  const sacchSteps = recipe.mashSteps.filter((s) => s.tempC >= 60 && s.tempC <= 76);
   let mashAdj = 0;
   if (sacchSteps.length > 0) {
     const primary = sacchSteps.reduce((a, b) => (b.durationMin > a.durationMin ? b : a));
-    // Lower temp -> more fermentable (+1.2% per °C below 66°C)
-    mashAdj = (66 - primary.tempC) * 1.1;
+    mashAdj = (66 - primary.tempC) * (isLowAttenYeast ? 0.25 : 1.1);
   }
-  const apparentAttenuation = Math.min(92, Math.max(55, avgYeastAtten + mashAdj));
-  const fgPlato = Math.max(0, ogPlato * (1 - apparentAttenuation / 100));
+  const grainAtten = isLowAttenYeast
+    ? Math.min(35, Math.max(8, avgYeastAtten + mashAdj))
+    : Math.min(92, Math.max(55, avgYeastAtten + mashAdj));
+
+  let fgPlato = 0;
+  if (totalExtractKg > 0 && ogPlato > 0) {
+    const grainPlato = ogPlato * (grainExtractKg / totalExtractKg);
+    const simplePlato = ogPlato * (simpleSugarExtractKg / totalExtractKg);
+    const unfermPlato = ogPlato * (unfermentableExtractKg / totalExtractKg);
+    // Lactose/Maltodextrin stays 100% unfermented; simple sugars attenuate ~98% (apparent)
+    fgPlato = Math.max(
+      0,
+      grainPlato * (1 - grainAtten / 100) + simplePlato * 0.02 + unfermPlato
+    );
+  }
+  const apparentAttenuation =
+    ogPlato > 0 ? Math.min(98, Math.max(0, ((ogPlato - fgPlato) / ogPlato) * 100)) : grainAtten;
   const fgSg = platoToSg(fgPlato);
 
   // ABV (standard formula accurate for craft gravity range)
@@ -398,7 +459,8 @@ export function calculateWaterChemistry(
   source: WaterProfile,
   additions: WaterAdditions,
   waterVolumeL: number,
-  estimatedBeerEbc = 12
+  estimatedBeerEbc = 12,
+  acidulatedMaltPercent = 0
 ): WaterChemistryResult {
   const vol = Math.max(1, waterVolumeL);
 
@@ -425,9 +487,13 @@ export function calculateWaterChemistry(
   // Residual alkalinity (°dH) = KH - (Ca / 25 + Mg / 30)  (Kolbach formula approximation)
   const residualAlkalinityDh = khDh - (ca / 25 + mg / 30);
 
-  // Estimate mash pH: base pale mash ~5.65 + 0.03 * RA(°dH) - color darkening shift
+  // Estimate mash pH: base pale mash ~5.64 + 0.028 * RA(°dH) - roast/crystal color shift - Weyermann Sauermalz (-0.10 pH per 1%)
   const colorShift = Math.min(0.45, Math.max(0, (estimatedBeerEbc - 6) * 0.006));
-  const estimatedMashPh = Math.max(4.8, Math.min(6.2, 5.64 + residualAlkalinityDh * 0.028 - colorShift));
+  const acidMaltShift = Math.min(0.6, Math.max(0, acidulatedMaltPercent) * 0.1);
+  const estimatedMashPh = Math.max(
+    4.8,
+    Math.min(6.2, 5.64 + residualAlkalinityDh * 0.028 - colorShift - acidMaltShift)
+  );
 
   const so4ClRatio = cl > 0 ? so4 / cl : so4 > 0 ? 10 : 1;
   let balanceLabel = 'Ausgewogen';
@@ -462,7 +528,8 @@ export function calculateOptimalWaterAdditions(
   source: WaterProfile,
   target: WaterProfile,
   waterVolumeL: number,
-  estimatedBeerEbc = 12
+  estimatedBeerEbc = 12,
+  acidulatedMaltPercent = 0
 ): WaterAdditions {
   const vol = Math.max(1, waterVolumeL);
   const roundHalf = (v: number) => Math.max(0, Math.round(v * 2) / 2);
@@ -483,7 +550,7 @@ export function calculateOptimalWaterAdditions(
   const needCl = Math.max(0, target.cl - source.cl);
   const cacl2Grams = roundHalf((needCl * vol) / 482.3);
 
-  // 4) Check resulting mash pH after mineral salts (target ideal mash pH = 5.38)
+  // 4) Check resulting mash pH after mineral salts & Sauermalz (target ideal mash pH = 5.38)
   const baseAdditions: WaterAdditions = {
     caso4Grams,
     cacl2Grams,
@@ -492,7 +559,13 @@ export function calculateOptimalWaterAdditions(
     nahco3Grams: 0,
     lacticAcid80Ml: 0,
   };
-  const baseCalc = calculateWaterChemistry(source, baseAdditions, vol, estimatedBeerEbc);
+  const baseCalc = calculateWaterChemistry(
+    source,
+    baseAdditions,
+    vol,
+    estimatedBeerEbc,
+    acidulatedMaltPercent
+  );
 
   let lacticAcid80Ml = 0;
   let nahco3Grams = 0;
@@ -528,6 +601,8 @@ export interface CarbonationResult {
   tableSugarGramsTotal: number;
   tableSugarPerLiter: number;
   dextroseGramsTotal: number;
+  speiseMlTotal: number;
+  speiseMlPer500ml: number;
   kegPressureBar: number;
 }
 
@@ -535,7 +610,9 @@ export function calculateCarbonation(
   targetCo2GL: number,
   fermentationMaxTempC: number,
   volumeL: number,
-  servingTempC: number
+  servingTempC: number,
+  ogPlato = 12,
+  fgPlato = 3
 ): CarbonationResult {
   // Residual CO2 in g/L at fermentation temperature (Henry's law approximation)
   const tempF = fermentationMaxTempC * 1.8 + 32;
@@ -544,10 +621,23 @@ export function calculateCarbonation(
   const residualCo2GL = Math.max(0.8, residualVols * 1.96);
 
   const missingCo2GL = Math.max(0, targetCo2GL - residualCo2GL);
-  // 1 g sucrose yields ~0.51 g CO2 -> ~1.96 g/L sugar per g/L CO2
-  const tableSugarPerLiter = missingCo2GL * 2.0;
+  // Practical sucrose yield (~0.49 g CO2 per g sucrose accounting for ~5% yeast assimilation) -> 2.04 g/L per g/L CO2
+  const tableSugarPerLiter = missingCo2GL * 2.04;
   const tableSugarGramsTotal = tableSugarPerLiter * volumeL;
   const dextroseGramsTotal = tableSugarGramsTotal * 1.1;
+
+  // German Reinheitsgebot Speise (unfermented wort) calculation via Balling real-extract stoichiometry
+  const safeOg = Math.max(4, ogPlato);
+  const apparentDelta = Math.max(2, safeOg - Math.max(0, fgPlato));
+  const realFermentableExtractGL = 10 * platoToSg(safeOg) * apparentDelta * 0.81;
+  const netCo2PerLiterSpeise = Math.max(
+    4,
+    0.49 * realFermentableExtractGL - Math.max(0, targetCo2GL - 1.0)
+  );
+  const speiseLitersTotal = (missingCo2GL * Math.max(0, volumeL)) / netCo2PerLiterSpeise;
+  const speiseMlTotal = Math.round(speiseLitersTotal * 1000);
+  const speiseMlPer500ml =
+    volumeL > 0 ? Math.round((speiseMlTotal / volumeL) * 0.5) : 0;
 
   // Keg pressure (bar) for target CO2 at servingTempC
   const targetVols = targetCo2GL / 1.96;
@@ -566,6 +656,8 @@ export function calculateCarbonation(
     tableSugarGramsTotal,
     tableSugarPerLiter,
     dextroseGramsTotal,
+    speiseMlTotal,
+    speiseMlPer500ml,
     kegPressureBar,
   };
 }

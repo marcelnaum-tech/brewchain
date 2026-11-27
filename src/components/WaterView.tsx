@@ -7,6 +7,7 @@ import {
   calculateOptimalWaterAdditions,
   calculateRecipeMetrics,
   calculateWaterChemistry,
+  getAcidulatedMaltPercent,
 } from '../lib/brewingMath';
 
 interface WaterViewProps {
@@ -28,6 +29,7 @@ export const WaterView: React.FC<WaterViewProps> = ({
   const [targetId, setTargetId] = useState(TARGET_WATER_PROFILES[1].id);
   const [waterVolumeL, setWaterVolumeL] = useState(28);
   const [beerEbc, setBeerEbc] = useState(10);
+  const [acidMaltPct, setAcidMaltPct] = useState(0);
   const [calcNotice, setCalcNotice] = useState<string | null>(null);
   const [additions, setAdditions] = useState<WaterAdditions>({
     caso4Grams: 1.0,
@@ -47,6 +49,7 @@ export const WaterView: React.FC<WaterViewProps> = ({
     const metrics = calculateRecipeMetrics(rec, equipment);
     const roundedVol = Math.round(vols.totalWaterL * 10) / 10;
     const roundedEbc = Math.max(3, Math.round(metrics.ebc));
+    const roundedAcidPct = Math.round(getAcidulatedMaltPercent(rec) * 10) / 10;
     const profileId =
       rec.waterTargetProfileId && TARGET_WATER_PROFILES.some((p) => p.id === rec.waterTargetProfileId)
         ? rec.waterTargetProfileId
@@ -54,14 +57,21 @@ export const WaterView: React.FC<WaterViewProps> = ({
 
     setWaterVolumeL(roundedVol);
     setBeerEbc(roundedEbc);
+    setAcidMaltPct(roundedAcidPct);
     setTargetId(profileId);
 
     if (autoCalculate) {
       const targetProfile = TARGET_WATER_PROFILES.find((p) => p.id === profileId) ?? TARGET_WATER_PROFILES[0];
-      const optimal = calculateOptimalWaterAdditions(sourceWater, targetProfile, roundedVol, roundedEbc);
+      const optimal = calculateOptimalWaterAdditions(
+        sourceWater,
+        targetProfile,
+        roundedVol,
+        roundedEbc,
+        roundedAcidPct
+      );
       setAdditions(optimal);
       setCalcNotice(
-        `Brausalze & Säure automatisch für „${rec.name}“ (${targetProfile.name}, ${roundedVol} L) berechnet!`
+        `Brausalze & Säure automatisch für „${rec.name}“ (${targetProfile.name}, ${roundedVol} L${roundedAcidPct > 0 ? `, inkl. ${roundedAcidPct}% Sauermalz` : ''}) berechnet!`
       );
     } else {
       setCalcNotice(null);
@@ -76,13 +86,19 @@ export const WaterView: React.FC<WaterViewProps> = ({
   }, [initialRecipeId]);
 
   const target = TARGET_WATER_PROFILES.find((t) => t.id === targetId) ?? TARGET_WATER_PROFILES[0];
-  const calc = calculateWaterChemistry(sourceWater, additions, waterVolumeL, beerEbc);
+  const calc = calculateWaterChemistry(sourceWater, additions, waterVolumeL, beerEbc, acidMaltPct);
 
   const handleAutoCalculate = () => {
-    const optimal = calculateOptimalWaterAdditions(sourceWater, target, waterVolumeL, beerEbc);
+    const optimal = calculateOptimalWaterAdditions(
+      sourceWater,
+      target,
+      waterVolumeL,
+      beerEbc,
+      acidMaltPct
+    );
     setAdditions(optimal);
     setCalcNotice(
-      `Optimal berechnet für ${target.name} (${waterVolumeL} L, ${beerEbc} EBC) – Ziel Maische-pH ~5,38!`
+      `Optimal berechnet für ${target.name} (${waterVolumeL} L, ${beerEbc} EBC${acidMaltPct > 0 ? `, ${acidMaltPct}% Sauermalz` : ''}) – Ziel Maische-pH ~5,38!`
     );
   };
 
@@ -204,15 +220,26 @@ export const WaterView: React.FC<WaterViewProps> = ({
             />
             <span className="text-sm text-zinc-400">Liter</span>
           </div>
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
-            <span>Bierfarbe:</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
+            <span>Farbe:</span>
             <input
               type="number"
               value={beerEbc}
-              onChange={(e) => setBeerEbc(Number(e.target.value))}
+              onChange={(e) => setBeerEbc(Math.max(0, Number(e.target.value)))}
               className="metric-num w-12 rounded-lg border border-white/10 bg-zinc-950/75 px-1.5 text-zinc-200"
             />
-            <span>EBC</span>
+            <span>EBC · Sauermalz:</span>
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              max="10"
+              value={acidMaltPct}
+              onChange={(e) => setAcidMaltPct(Math.max(0, Number(e.target.value)))}
+              className="metric-num w-12 rounded-lg border border-white/10 bg-zinc-950/75 px-1.5 text-zinc-200"
+              title="Sauermalz-Anteil in % der Schüttung (ca. -0,10 pH je 1%)"
+            />
+            <span>%</span>
           </div>
         </div>
       </div>

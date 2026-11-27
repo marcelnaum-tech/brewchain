@@ -57,6 +57,7 @@ export interface Recipe {
   author: string;
   source?: string;
   imageUrl?: string;
+  favorite?: boolean;
   tags?: string[];
   batchSizeL: number;
   boilTimeMin: number;

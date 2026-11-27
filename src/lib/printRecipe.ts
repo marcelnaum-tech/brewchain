@@ -7,19 +7,27 @@ import {
   calculateRecipeMetrics,
   calculateWaterChemistry,
   ebcToHex,
+  getAcidulatedMaltPercent,
 } from './brewingMath';
+import { safeNumber, sanitizeImageUrl } from './security';
 
-function esc(value: string | number | undefined): string {
+function esc(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmt(value: unknown, decimals?: number, fallback = 0): string {
+  const n = safeNumber(value, fallback);
+  return decimals !== undefined ? n.toFixed(decimals) : String(Math.round(n * 100) / 100);
 }
 
 /**
- * Generates a clean, ink-friendly DIN A4 HTML brew sheet (ingredients, calculated brewing salts,
- * yeast, miscs/fruits & complete step-by-step brewing process) and invokes browser print.
+ * Generates a clean, ink-friendly, CSP-hardened DIN A4 HTML brew sheet (ingredients, calculated brewing salts,
+ * yeast, miscs/fruits & complete step-by-step brewing process) and invokes browser print safely without inline JS.
  */
 export function printRecipeSheet(
   recipe: Recipe,
@@ -28,6 +36,7 @@ export function printRecipeSheet(
 ): void {
   const m = calculateRecipeMetrics(recipe, equipment);
   const vol = calculateGrainfatherG30Volumes(recipe, equipment);
+  const acidPct = getAcidulatedMaltPercent(recipe);
   const targetWater =
     TARGET_WATER_PROFILES.find((p) => p.id === recipe.waterTargetProfileId) ??
     TARGET_WATER_PROFILES[1];
@@ -35,22 +44,32 @@ export function printRecipeSheet(
     sourceWater,
     targetWater,
     vol.totalWaterL,
-    m.ebc
+    m.ebc,
+    acidPct
   );
-  const waterResult = calculateWaterChemistry(sourceWater, waterAdds, vol.totalWaterL, m.ebc);
+  const waterResult = calculateWaterChemistry(
+    sourceWater,
+    waterAdds,
+    vol.totalWaterL,
+    m.ebc,
+    acidPct
+  );
   const carb = calculateCarbonation(
-    recipe.carbonationGL || 5.0,
-    Math.max(18, recipe.fermentationTempC),
-    recipe.batchSizeL,
-    5
+    safeNumber(recipe.carbonationGL, 5.0),
+    Math.max(18, safeNumber(recipe.fermentationTempC, 19)),
+    safeNumber(recipe.batchSizeL, 23),
+    5,
+    m.ogPlato,
+    m.fgPlato
   );
 
-  const totalGrain = recipe.fermentables.reduce((s, f) => s + f.amountKg, 0);
+  const totalGrain = recipe.fermentables.reduce((s, f) => s + safeNumber(f.amountKg, 0), 0);
+  const safeLogoUrl = sanitizeImageUrl(recipe.imageUrl);
 
   const vwhHops = recipe.hops.filter((h) => h.use === 'Vorderwürze');
   const boilHops = recipe.hops
     .filter((h) => h.use === 'Kochen')
-    .sort((a, b) => b.timeMinutes - a.timeMinutes);
+    .sort((a, b) => safeNumber(b.timeMinutes, 0) - safeNumber(a.timeMinutes, 0));
   const wpHops = recipe.hops.filter((h) => h.use === 'Whirlpool');
   const dryHops = recipe.hops.filter((h) => h.use === 'Stopfen');
 
@@ -71,6 +90,7 @@ export function printRecipeSheet(
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline';" />
   <title>Brauprotokoll – ${esc(recipe.name)}</title>
   <style>
     @page { size: A4; margin: 13mm 14mm; }
@@ -137,13 +157,6 @@ export function printRecipeSheet(
     td { border-bottom: 1px solid #f0f0f2; padding: 4px 5px; vertical-align: top; }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .chk { width: 18px; text-align: center; font-size: 11pt; }
-    .box {
-      border: 1px solid #e4e4e7;
-      border-radius: 8px;
-      padding: 8px 10px;
-      background: #fafafa;
-      font-size: 9.2pt;
-    }
     .step-list { list-style: none; padding: 0; margin: 0; }
     .step-item {
       border: 1px solid #e4e4e7;
@@ -204,18 +217,18 @@ export function printRecipeSheet(
   <div class="header">
     <div class="header-left">
       <div class="logo-box" style="background:${ebcToHex(m.ebc)}">
-        ${recipe.imageUrl ? `<img src="${esc(recipe.imageUrl)}" alt="Logo" />` : `${Math.round(m.ebc)}`}
+        ${safeLogoUrl ? `<img src="${esc(safeLogoUrl)}" alt="Logo" />` : `${Math.round(m.ebc)}`}
       </div>
       <div>
         <h1>${esc(recipe.name)}</h1>
-        <div class="sub">${esc(recipe.styleName)} · Anlage: <strong>${esc(equipment.name)}</strong> · Ausschlagwürze: <strong>${recipe.batchSizeL} L</strong> (SHA ${recipe.efficiencyPercent}%)</div>
+        <div class="sub">${esc(recipe.styleName)} · Anlage: <strong>${esc(equipment.name)}</strong> · Ausschlagwürze: <strong>${fmt(recipe.batchSizeL, 1, 23)} L</strong> (SHA ${fmt(recipe.efficiencyPercent, 0, 72)}%)</div>
         ${recipe.description ? `<div class="sub">${esc(recipe.description)}</div>` : ''}
       </div>
     </div>
     <div class="meta-right">
       <div><strong>Braudatum:</strong> ______________</div>
       <div><strong>Sud-Nr.:</strong> ________</div>
-      <div><strong>Kochzeit:</strong> ${recipe.boilTimeMin} min</div>
+      <div><strong>Kochzeit:</strong> ${fmt(recipe.boilTimeMin, 0, 60)} min</div>
     </div>
   </div>
 
@@ -225,7 +238,7 @@ export function printRecipeSheet(
     <div class="kpi"><div class="kpi-label">Alkohol</div><div class="kpi-val">${m.abv.toFixed(1)} %</div></div>
     <div class="kpi"><div class="kpi-label">Bittere</div><div class="kpi-val">${Math.round(m.ibu)} IBU</div></div>
     <div class="kpi"><div class="kpi-label">Farbe</div><div class="kpi-val">${Math.round(m.ebc)} EBC</div></div>
-    <div class="kpi"><div class="kpi-label">Ziel-CO₂</div><div class="kpi-val">${(recipe.carbonationGL || 5.0).toFixed(1)} g/L</div></div>
+    <div class="kpi"><div class="kpi-label">Ziel-CO₂</div><div class="kpi-val">${fmt(recipe.carbonationGL, 1, 5.0)} g/L</div></div>
   </div>
 
   ${
@@ -242,8 +255,9 @@ export function printRecipeSheet(
         <tbody>
           ${recipe.fermentables
             .map((f) => {
-              const pct = totalGrain > 0 ? (f.amountKg / totalGrain) * 100 : 0;
-              return `<tr><td class="chk">☐</td><td>${esc(f.name)} <span style="color:#71717a">(${f.ebc} EBC)</span></td><td class="num"><strong>${f.amountKg.toFixed(2)} kg</strong></td><td class="num">${pct.toFixed(0)}%</td></tr>`;
+              const kg = safeNumber(f.amountKg, 0);
+              const pct = totalGrain > 0 ? (kg / totalGrain) * 100 : 0;
+              return `<tr><td class="chk">☐</td><td>${esc(f.name)} <span style="color:#71717a">(${fmt(f.ebc)} EBC)</span></td><td class="num"><strong>${kg.toFixed(2)} kg</strong></td><td class="num">${pct.toFixed(0)}%</td></tr>`;
             })
             .join('')}
         </tbody>
@@ -255,7 +269,7 @@ export function printRecipeSheet(
           ${recipe.yeasts
             .map(
               (y) =>
-                `<tr><td class="chk">☐</td><td><strong>${esc(y.name)}</strong> <span style="color:#71717a">(${esc(y.lab)})</span></td><td>${esc(y.amount)}</td><td class="num">${recipe.fermentationTempC} °C</td></tr>`
+                `<tr><td class="chk">☐</td><td><strong>${esc(y.name)}</strong> <span style="color:#71717a">(${esc(y.lab)})</span></td><td>${esc(y.amount)}</td><td class="num">${fmt(recipe.fermentationTempC, 0, 19)} °C</td></tr>`
             )
             .join('')}
         </tbody>
@@ -269,7 +283,7 @@ export function printRecipeSheet(
           ${recipe.hops
             .map(
               (h) =>
-                `<tr><td class="chk">☐</td><td>${esc(h.name)} <span style="color:#71717a">(${h.alphaAcid}% α)</span></td><td>${esc(h.use)} (${h.timeMinutes}${h.use === 'Stopfen' ? ' d' : ' min'}${h.use === 'Whirlpool' && h.whirlpoolTempC ? ` @ ${h.whirlpoolTempC}°C` : ''})</td><td class="num"><strong>${h.amountGrams} g</strong></td></tr>`
+                `<tr><td class="chk">☐</td><td>${esc(h.name)} <span style="color:#71717a">(${fmt(h.alphaAcid, 1, 5)}% α)</span></td><td>${esc(h.use)} (${fmt(h.timeMinutes, 0, 60)}${h.use === 'Stopfen' ? ' d' : ' min'}${h.use === 'Whirlpool' && h.whirlpoolTempC ? ` @ ${fmt(h.whirlpoolTempC, 0, 80)}°C` : ''})</td><td class="num"><strong>${fmt(h.amountGrams, 0, 0)} g</strong></td></tr>`
             )
             .join('')}
         </tbody>
@@ -283,7 +297,7 @@ export function printRecipeSheet(
               ? saltList
                   .map(
                     (s) =>
-                      `<tr><td class="chk">☐</td><td>${esc(s.name)}</td><td class="num"><strong>${s.amount} ${s.unit}</strong></td></tr>`
+                      `<tr><td class="chk">☐</td><td>${esc(s.name)}</td><td class="num"><strong>${fmt(s.amount)} ${esc(s.unit)}</strong></td></tr>`
                   )
                   .join('')
               : `<tr><td class="chk">☐</td><td colspan="2">Keine Salze/Säure erforderlich (Quellwasser passt direkt).</td></tr>`
@@ -318,7 +332,7 @@ export function printRecipeSheet(
         Gesamt-Brauwasser <strong>${vol.totalWaterL.toFixed(1)} L</strong> abmessen:
         <strong>Hauptguss ${vol.mashWaterL.toFixed(1)} L</strong> in den Kessel füllen,
         <strong>Nachguss ${vol.spargeWaterL.toFixed(1)} L</strong> separat auf <strong>78 °C</strong> erhitzen.
-        ${saltList.length > 0 ? `Berechnete Brausalze/Milchsäure (${saltList.map((s) => `${s.amount} ${s.unit} ${s.name.split(' ')[0]}`).join(', ')}) gründlich einrühren.` : ''}
+        ${saltList.length > 0 ? `Berechnete Brausalze/Milchsäure (${saltList.map((s) => `${fmt(s.amount)} ${esc(s.unit)} ${esc(s.name.split(' ')[0])}`).join(', ')}) gründlich einrühren.` : ''}
         Malz schroten (nicht zu fein für sauberes Läutern im Malzrohr).
         ${mashMiscs.length > 0 ? ` Maische-Zusätze bereitlegen: ${mashMiscs.map((x) => `<strong>${esc(x.amount)} ${esc(x.name)}</strong>`).join(', ')}.` : ''}
       </div>
@@ -327,14 +341,14 @@ export function printRecipeSheet(
     <li class="step-item">
       <div class="step-title">☐ Schritt 2 – Einmaischen &amp; Maischplan</div>
       <div class="step-body">
-        Hauptguss auf Einmaischtemperatur <strong>${vol.strikeTempC.toFixed(1)} °C</strong> aufheizen, Malzrohr einsetzen, Malz klumpenfrei einrühren (Gesamtmaischevolumen: ${vol.mashVolumeWithGrainL.toFixed(1)} / ${equipment.kettleVolumeL} L) und Umwälzpumpe leicht gedrosselt starten.
+        Hauptguss auf Einmaischtemperatur <strong>${vol.strikeTempC.toFixed(1)} °C</strong> aufheizen, Malzrohr einsetzen, Malz klumpenfrei einrühren (Gesamtmaischevolumen: ${vol.mashVolumeWithGrainL.toFixed(1)} / ${fmt(equipment.kettleVolumeL, 0, 30)} L) und Umwälzpumpe leicht gedrosselt starten.
         <table style="margin-top:5px;">
           <thead><tr><th class="chk">☐</th><th>Rast</th><th class="num">Temperatur</th><th class="num">Dauer</th><th>Uhrzeit / Notiz</th></tr></thead>
           <tbody>
             ${recipe.mashSteps
               .map(
                 (ms) =>
-                  `<tr><td class="chk">☐</td><td><strong>${esc(ms.name)}</strong></td><td class="num"><strong>${ms.tempC} °C</strong></td><td class="num">${ms.durationMin} min</td><td>_________________</td></tr>`
+                  `<tr><td class="chk">☐</td><td><strong>${esc(ms.name)}</strong></td><td class="num"><strong>${fmt(ms.tempC, 0, 66)} °C</strong></td><td class="num">${fmt(ms.durationMin, 0, 60)} min</td><td>_________________</td></tr>`
               )
               .join('')}
           </tbody>
@@ -346,17 +360,17 @@ export function printRecipeSheet(
       <div class="step-title">☐ Schritt 3 – Läutern &amp; Anschwänzen</div>
       <div class="step-body">
         Pumpe ausschalten, Malzrohr anheben und abtropfen lassen. Langsam mit <strong>${vol.spargeWaterL.toFixed(1)} L Nachgusswasser (78 °C)</strong> anschwänzen, bis das Pfannevoll-Volumen von <strong>${vol.preBoilVolumeL.toFixed(1)} L</strong> erreicht ist
-        (verbleibender Überkoch-Freibord im ${equipment.kettleVolumeL}-L-Kessel: <strong>${vol.boilHeadroomRemainingL.toFixed(1)} L</strong>).
-        ${vwhHops.length > 0 ? `<br/><strong>Vorderwürzehopfung (jetzt zugeben):</strong> ${vwhHops.map((h) => `${h.amountGrams} g ${esc(h.name)}`).join(', ')}.` : ''}
+        (verbleibender Überkoch-Freibord im ${fmt(equipment.kettleVolumeL, 0, 30)}-L-Kessel: <strong>${vol.boilHeadroomRemainingL.toFixed(1)} L</strong>).
+        ${vwhHops.length > 0 ? `<br/><strong>Vorderwürzehopfung (jetzt zugeben):</strong> ${vwhHops.map((h) => `${fmt(h.amountGrams, 0, 0)} g ${esc(h.name)}`).join(', ')}.` : ''}
       </div>
     </li>
 
     <li class="step-item">
-      <div class="step-title">☐ Schritt 4 – Würzekochen (${recipe.boilTimeMin} Minuten)</div>
+      <div class="step-title">☐ Schritt 4 – Würzekochen (${fmt(recipe.boilTimeMin, 0, 60)} Minuten)</div>
       <div class="step-body">
         Würze ohne Deckel wallend aufkochen (bei ~95 °C Eiweißbruch beobachten – Überkochgefahr!). Zeitplan während des Kochens:
         <ul>
-          ${boilHops.map((h) => `<li>☐ <strong>${h.timeMinutes} min vor Kochende:</strong> ${h.amountGrams} g ${esc(h.name)} (${h.alphaAcid}% α)</li>`).join('')}
+          ${boilHops.map((h) => `<li>☐ <strong>${fmt(h.timeMinutes, 0, 60)} min vor Kochende:</strong> ${fmt(h.amountGrams, 0, 0)} g ${esc(h.name)} (${fmt(h.alphaAcid, 1, 5)}% α)</li>`).join('')}
           ${boilMiscs.map((mi) => `<li>☐ <strong>${esc(mi.time)}:</strong> ${esc(mi.amount)} ${esc(mi.name)}</li>`).join('')}
           ${boilHops.length === 0 && boilMiscs.length === 0 ? '<li>☐ Keine Kochgaben – sauber wallend durchkochen.</li>' : ''}
         </ul>
@@ -368,27 +382,27 @@ export function printRecipeSheet(
       <div class="step-body">
         ${
           wpHops.length > 0
-            ? `Heizung aus, Würze auf <strong>${wpHops[0].whirlpoolTempC ?? 78} °C</strong> kühlen, Whirlpool-Hopfen zugeben (${wpHops.map((h) => `<strong>${h.amountGrams} g ${esc(h.name)}</strong>`).join(', ')}) und <strong>${Math.max(...wpHops.map((h) => h.timeMinutes || 15))} min</strong> ziehen lassen.<br/>`
+            ? `Heizung aus, Würze auf <strong>${fmt(wpHops[0].whirlpoolTempC ?? 78, 0, 78)} °C</strong> kühlen, Whirlpool-Hopfen zugeben (${wpHops.map((h) => `<strong>${fmt(h.amountGrams, 0, 0)} g ${esc(h.name)}</strong>`).join(', ')}) und <strong>${Math.max(...wpHops.map((h) => safeNumber(h.timeMinutes, 15)))} min</strong> ziehen lassen.<br/>`
             : ''
         }
-        Gegenstromkühler/Kühlspirale kurz sterilisieren und die Würze zügig auf Anstelltemperatur <strong>${recipe.fermentationTempC} °C</strong> abkühlen. Zielmenge im Gäreimer: <strong>${recipe.batchSizeL} L</strong>. Stammwürze messen (Ziel: <strong>${m.ogPlato.toFixed(1)} °P</strong> / ${m.ogSg.toFixed(3)} SG), belüften und Hefe (<strong>${recipe.yeasts.map((y) => `${esc(y.amount)} ${esc(y.name)}`).join(', ')}</strong>) anstellen.
+        Gegenstromkühler/Kühlspirale kurz sterilisieren und die Würze zügig auf Anstelltemperatur <strong>${fmt(recipe.fermentationTempC, 0, 19)} °C</strong> abkühlen. Zielmenge im Gäreimer: <strong>${fmt(recipe.batchSizeL, 1, 23)} L</strong>. Stammwürze messen (Ziel: <strong>${m.ogPlato.toFixed(1)} °P</strong> / ${m.ogSg.toFixed(3)} SG), belüften und Hefe (<strong>${recipe.yeasts.map((y) => `${esc(y.amount)} ${esc(y.name)}`).join(', ')}</strong>) anstellen.
       </div>
     </li>
 
     <li class="step-item">
       <div class="step-title">☐ Schritt 6 – Gärung, Stopfen &amp; Abfüllung</div>
       <div class="step-body">
-        Hauptgärung bei <strong>${recipe.fermentationTempC} °C</strong> bis Restextrakt stabil (Ziel: ca. <strong>${m.fgPlato.toFixed(1)} °P</strong>).
+        Hauptgärung bei <strong>${fmt(recipe.fermentationTempC, 0, 19)} °C</strong> bis Restextrakt stabil (Ziel: ca. <strong>${m.fgPlato.toFixed(1)} °P</strong>).
         ${
           dryHops.length > 0 || fermMiscs.length > 0
             ? `<ul>
-                ${dryHops.map((h) => `<li>☐ <strong>Stopfen (${h.timeMinutes} Tage):</strong> ${h.amountGrams} g ${esc(h.name)}</li>`).join('')}
+                ${dryHops.map((h) => `<li>☐ <strong>Stopfen (${fmt(h.timeMinutes, 0, 4)} Tage):</strong> ${fmt(h.amountGrams, 0, 0)} g ${esc(h.name)}</li>`).join('')}
                 ${fermMiscs.map((mi) => `<li>☐ <strong>${esc(mi.time)}:</strong> ${esc(mi.amount)} ${esc(mi.name)}</li>`).join('')}
               </ul>`
             : ''
         }
-        <strong>Karbonisierung (${(recipe.carbonationGL || 5.0).toFixed(1)} g/L CO₂):</strong>
-        Flaschengärung ca. <strong>${Math.round(carb.tableSugarGramsTotal)} g Haushaltszucker</strong> (${carb.tableSugarPerLiter.toFixed(1)} g/L) oder Keg-Zwangskarbonisierung bei 5 °C mit <strong>${carb.kegPressureBar.toFixed(2)} bar</strong>.
+        <strong>Karbonisierung (${fmt(recipe.carbonationGL, 1, 5.0)} g/L CO₂):</strong>
+        Flaschengärung ca. <strong>${Math.round(carb.tableSugarGramsTotal)} g Haushaltszucker</strong> (${carb.tableSugarPerLiter.toFixed(1)} g/L), alternativ <strong>${carb.speiseMlTotal} ml Speise</strong> (ca. ${carb.speiseMlPer500ml} ml/0,5L) oder Keg-Zwangskarbonisierung bei 5 °C mit <strong>${carb.kegPressureBar.toFixed(2)} bar</strong>.
       </div>
     </li>
   </ol>
@@ -406,25 +420,29 @@ export function printRecipeSheet(
     <span>Erstellt mit Brewchain · ${esc(equipment.name)}</span>
     <span>Gedruckt am ${new Date().toLocaleDateString('de-DE')}</span>
   </div>
-
-  <script>
-    window.addEventListener('load', function() {
-      setTimeout(function() { window.print(); }, 250);
-    });
-  </script>
 </body>
 </html>`;
 
-  // Use popup window when allowed; fall back cleanly to hidden iframe if popups are blocked (e.g. mobile PWA)
+  // Open CSP-protected print popup without opener reference or inline scripts; fallback to sandboxed iframe
   const popup = window.open('', '_blank', 'width=900,height=1050');
   if (popup) {
+    popup.opener = null;
     popup.document.open();
     popup.document.write(html);
     popup.document.close();
+    setTimeout(() => {
+      try {
+        popup.focus();
+        popup.print();
+      } catch {
+        // Ignore if user closed print window early
+      }
+    }, 300);
     return;
   }
 
   const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-modals allow-same-origin');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
   iframe.style.bottom = '0';
@@ -440,7 +458,9 @@ export function printRecipeSheet(
     setTimeout(() => {
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
-      setTimeout(() => document.body.removeChild(iframe), 2000);
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 2000);
     }, 300);
   }
 }
