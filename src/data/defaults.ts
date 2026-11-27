@@ -1,5 +1,6 @@
 import { BjcpStyle, EquipmentProfile, InventoryItem, Recipe, WaterProfile } from '../types/brewing';
 import { EXTRA_RECIPES } from './extraRecipes';
+import { COMMUNITY_RECIPES } from './communityRecipes';
 
 export const DEFAULT_GRAINFATHER_G30: EquipmentProfile = {
   name: 'Grainfather G30 (220V EU)',
@@ -160,6 +161,126 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ebcMin: 4, ebcMax: 8,
     abvMin: 4.5, abvMax: 5.5,
     description: 'Sommerliches belgisches Weizenbier verfeinert mit Koriander und Bitterorangenschalen.'
+  },
+  {
+    id: '7A',
+    code: '7A',
+    name: 'Wiener Lager',
+    category: 'Bernsteinfarbene Lager',
+    ogMin: 1.048, ogMax: 1.055,
+    fgMin: 1.010, fgMax: 1.014,
+    ibuMin: 18, ibuMax: 30,
+    ebcMin: 18, ebcMax: 30,
+    abvMin: 4.7, abvMax: 5.5,
+    description: 'Bernsteinfarbenes Lager mit eleganter Toastmalznote und trocken-sauberem Abgang.'
+  },
+  {
+    id: '8B',
+    code: '8B',
+    name: 'Deutsches Schwarzbier',
+    category: 'Dunkle Lagerbiere',
+    ogMin: 1.046, ogMax: 1.052,
+    fgMin: 1.010, fgMax: 1.016,
+    ibuMin: 20, ibuMax: 30,
+    ebcMin: 35, ebcMax: 65,
+    abvMin: 4.4, abvMax: 5.4,
+    description: 'Tiefschwarzes, schlankes untergäriges Bier mit feinen Röst- und Schokoladennoten.'
+  },
+  {
+    id: '9A',
+    code: '9A',
+    name: 'Doppelbock',
+    category: 'Starke Lagerbiere',
+    ogMin: 1.072, ogMax: 1.112,
+    fgMin: 1.016, fgMax: 1.024,
+    ibuMin: 16, ibuMax: 26,
+    ebcMin: 12, ebcMax: 50,
+    abvMin: 7.0, abvMax: 10.0,
+    description: 'Malzgewaltiges, wärmendes bayerisches Starkbier mit intensiven Karamell- und Brotaromen.'
+  },
+  {
+    id: '9C',
+    code: '9C',
+    name: 'Baltic Porter',
+    category: 'Starke Lagerbiere',
+    ogMin: 1.060, ogMax: 1.090,
+    fgMin: 1.016, fgMax: 1.024,
+    ibuMin: 20, ibuMax: 40,
+    ebcMin: 34, ebcMax: 65,
+    abvMin: 6.5, abvMax: 9.5,
+    description: 'Samtiges, kalt vergorenes dunkles Starkbier mit Schokolade, Lakritz und Trockenfrucht.'
+  },
+  {
+    id: '10B',
+    code: '10B',
+    name: 'Dunkles Weißbier',
+    category: 'Deutsche Weizenbiere',
+    ogMin: 1.044, ogMax: 1.057,
+    fgMin: 1.008, fgMax: 1.014,
+    ibuMin: 10, ibuMax: 18,
+    ebcMin: 28, ebcMax: 45,
+    abvMin: 4.3, abvMax: 5.6,
+    description: 'Dunkles bayerisches Hefeweizen mit Bananen-, Nelken- und brotigen Karamellnoten.'
+  },
+  {
+    id: '11C',
+    code: '11C',
+    name: 'Strong Bitter / ESB',
+    category: 'Britische Bitters',
+    ogMin: 1.048, ogMax: 1.060,
+    fgMin: 1.010, fgMax: 1.016,
+    ibuMin: 30, ibuMax: 50,
+    ebcMin: 16, ebcMax: 36,
+    abvMin: 4.6, abvMax: 6.2,
+    description: 'Vollmundiges britisches Pub-Ale mit Maris-Otter-Keksnoten und blumigen UK-Hopfen.'
+  },
+  {
+    id: '22A',
+    code: '22A',
+    name: 'Double IPA',
+    category: 'Starke IPAs',
+    ogMin: 1.065, ogMax: 1.085,
+    fgMin: 1.008, fgMax: 1.018,
+    ibuMin: 60, ibuMax: 120,
+    ebcMin: 12, ebcMax: 28,
+    abvMin: 7.5, abvMax: 10.0,
+    description: 'Kräftiges, trockenes und extrem hopfenbetontes Imperial/Double IPA.'
+  },
+  {
+    id: '23A',
+    code: '23A',
+    name: 'Berliner Weisse',
+    category: 'Europäische Sauerbiere',
+    ogMin: 1.028, ogMax: 1.032,
+    fgMin: 1.003, fgMax: 1.006,
+    ibuMin: 3, ibuMax: 8,
+    ebcMin: 4, ebcMax: 8,
+    abvMin: 2.8, abvMax: 4.2,
+    description: 'Spritziges, leichtes, erfrischend säuerliches Sommer-Weizenbier (pur oder mit Frucht).'
+  },
+  {
+    id: '25B',
+    code: '25B',
+    name: 'Belgisches Saison',
+    category: 'Belgische Farmhouse Ales',
+    ogMin: 1.048, ogMax: 1.065,
+    fgMin: 1.002, fgMax: 1.008,
+    ibuMin: 20, ibuMax: 35,
+    ebcMin: 10, ebcMax: 28,
+    abvMin: 5.0, abvMax: 7.0,
+    description: 'Hochvergorenes, pfeffrig-fruchtiges und sehr erfrischendes belgisches Farmhouse Ale.'
+  },
+  {
+    id: '32A',
+    code: '32A',
+    name: 'Rauchbier (Märzen)',
+    category: 'Rauchbiere',
+    ogMin: 1.050, ogMax: 1.057,
+    fgMin: 1.012, fgMax: 1.016,
+    ibuMin: 20, ibuMax: 30,
+    ebcMin: 24, ebcMax: 44,
+    abvMin: 4.8, abvMax: 6.0,
+    description: 'Fränkisches Märzen veredelt mit Buchenholz-Rauchmalz für feine Schinken-/Lagerfeuernoten.'
   }
 ];
 
@@ -451,7 +572,7 @@ export const STARTER_RECIPES: Recipe[] = [
   }
 ];
 
-export const ALL_BUILT_IN_RECIPES: Recipe[] = [...STARTER_RECIPES, ...EXTRA_RECIPES];
+export const ALL_BUILT_IN_RECIPES: Recipe[] = [...STARTER_RECIPES, ...EXTRA_RECIPES, ...COMMUNITY_RECIPES];
 
 export const STARTER_INVENTORY: InventoryItem[] = [
   { id: 'inv1', name: 'Pilsner Malz (Weyermann)', category: 'Malz', amount: 18.5, unit: 'kg', minThreshold: 5, ebc: 3.5, supplier: 'Weyermann' },

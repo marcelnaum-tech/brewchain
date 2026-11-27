@@ -56,8 +56,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
               Kalibriert auf deinen Grainfather G30 &amp; das weiche Wasser aus{' '}
-              <span className="font-medium text-sky-300">Übach-Palenberg</span> – mit 21 Rezepten,
-              NEIPA-Kollektion, Brautag-Timer und Gärkurven komplett offline.
+              <span className="font-medium text-sky-300">Übach-Palenberg (Roetgen)</span> – mit{' '}
+              {state.recipes.length} Rezepten, NEIPA-Kollektion, Brautag-Timer und Gärkurven komplett offline.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -95,7 +95,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="metric-num mt-3 text-3xl font-bold text-white">{state.recipes.length}</div>
           <div className="mt-1 flex items-center justify-between text-xs text-zinc-500">
-            <span>Inkl. 8 NEIPAs</span>
+            <span>
+              Inkl. {state.recipes.filter((r) => r.styleId === '21C' || /neipa|hazy/i.test(r.name)).length} NEIPAs
+            </span>
             <ArrowUpRight className="h-3.5 w-3.5 text-zinc-600 transition group-hover:text-amber-400" />
           </div>
         </button>

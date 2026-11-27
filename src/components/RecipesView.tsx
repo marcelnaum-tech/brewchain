@@ -70,45 +70,57 @@ function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   if (filter === 'neipa') return isNeipa(r);
   if (filter === 'ipa') {
     return (
-      r.styleId === '21A' ||
-      r.styleId === '18B' ||
-      r.styleId === '21C' ||
+      ['21A', '18B', '21C', '22A', '11C'].includes(r.styleId) ||
       hay.includes('ipa') ||
-      hay.includes('pale ale')
+      hay.includes('pale ale') ||
+      hay.includes('esb')
     );
   }
   if (filter === 'lager') {
     return (
-      ['4A', '5D', '3B', '6A', '5B'].includes(r.styleId) ||
+      ['4A', '5D', '3B', '6A', '5B', '7A', '8B', '9A', '9C', '32A'].includes(r.styleId) ||
       hay.includes('pils') ||
       hay.includes('helles') ||
       hay.includes('lager') ||
       hay.includes('märzen') ||
-      hay.includes('kölsch')
+      hay.includes('kölsch') ||
+      hay.includes('kellerbier') ||
+      hay.includes('schwarzbier') ||
+      hay.includes('bock') ||
+      hay.includes('rauchbier')
     );
   }
   if (filter === 'wheat') {
-    return r.styleId === '10A' || hay.includes('weizen') || hay.includes('weißbier') || hay.includes('witbier');
+    return (
+      ['10A', '10B', '23A'].includes(r.styleId) ||
+      hay.includes('weizen') ||
+      hay.includes('weißbier') ||
+      hay.includes('witbier') ||
+      hay.includes('weisse')
+    );
   }
   if (filter === 'dark') {
     return (
-      r.styleId === '15B' ||
-      r.styleId === '7B' ||
+      ['15B', '7B', '8B', '9A', '9C', '10B', '32A'].includes(r.styleId) ||
       hay.includes('stout') ||
       hay.includes('porter') ||
       hay.includes('altbier') ||
       hay.includes('bock') ||
-      hay.includes('dunkel')
+      hay.includes('dunkel') ||
+      hay.includes('schwarz') ||
+      hay.includes('rauch')
     );
   }
   if (filter === 'belgian') {
     return (
-      r.styleId === '24A' ||
+      ['24A', '25B', '23A', '32A', '11C'].includes(r.styleId) ||
       hay.includes('belg') ||
       hay.includes('tripel') ||
       hay.includes('saison') ||
       hay.includes('witbier') ||
-      hay.includes('sour')
+      hay.includes('sour') ||
+      hay.includes('rauch') ||
+      hay.includes('esb')
     );
   }
   return true;
@@ -432,7 +444,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             <span className="metric-num text-amber-400">({recipes.length})</span>
           </h1>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Inkl. 8 NEIPA-Rezepten, eigenen Bier-Logos, 8 öffentlichen Datenbanken &amp; Live DIY-Dog-Katalog
+            Inkl. {filterCounts.neipa} NEIPA-Rezepten, eigenen Bier-Logos, 8 öffentlichen Datenbanken &amp; Live DIY-Dog-Katalog
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

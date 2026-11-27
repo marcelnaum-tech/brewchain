@@ -58,7 +58,7 @@ export function createDefaultState(): AppState {
   };
 }
 
-const CATALOG_VERSION_KEY = 'brewchain_catalog_v2_merged';
+const CATALOG_VERSION_KEY = 'brewchain_catalog_v3_merged';
 
 export function loadAppState(): AppState {
   try {
