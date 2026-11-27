@@ -56,97 +56,63 @@ const STYLE_FILTERS: { id: StyleFilterId; label: string; highlight?: boolean }[]
 ];
 
 function isNeipa(r: Recipe): boolean {
-  const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
-  return (
-    r.styleId === '21C' ||
-    hay.includes('neipa') ||
-    hay.includes('new england') ||
-    hay.includes('hazy') ||
-    hay.includes('juicy')
-  );
+  if (r.styleId === '21C') return true;
+  const text = `${r.name} ${r.styleName}`;
+  return /\b(neipa|new\s+england\s+ipa|hazy\s+ipa)\b/i.test(text);
 }
 
 function isSmoothieSour(r: Recipe): boolean {
-  const hay = `${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
-  if (r.styleId === '20C' || r.styleId === '15B' || hay.includes('stout') || hay.includes('porter')) {
+  if (r.styleId === '27S') return true;
+  if (['20C', '15B', '4A', '5D', '3B', '5B', '6A', '7A', '7B', '8B', '9A', '9C', '10A', '10B', '11C', '18B', '21A', '21C', '22A', '23A', '24A', '25B', '32A'].includes(r.styleId)) {
     return false;
   }
-  return (
-    r.styleId === '27S' ||
-    hay.includes('smoothie') ||
-    hay.includes('lassi') ||
-    hay.includes('bianca') ||
-    hay.includes('pastry sour')
-  );
+  const text = `${r.name} ${r.styleName}`;
+  return /\b(smoothie\s*sour|pastry\s*sour|lassi\s*gose|omnipollo\s*bianca)\b/i.test(text);
 }
 
 function isClassicSour(r: Recipe): boolean {
   if (isSmoothieSour(r)) return false;
-  const hay = `${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
-  if (r.styleId === '20C' || r.styleId === '15B' || hay.includes('stout') || hay.includes('porter')) {
+  if (r.styleId === '23A') return true;
+  if (['20C', '15B', '4A', '5D', '3B', '5B', '6A', '7A', '7B', '8B', '9A', '9C', '10A', '10B', '11C', '18B', '21A', '21C', '22A', '24A', '25B', '32A'].includes(r.styleId)) {
     return false;
   }
-  return r.styleId === '23A' || hay.includes('sour') || hay.includes('gose') || hay.includes('berliner weisse');
+  const text = `${r.name} ${r.styleName}`;
+  return /\b(berliner\s*weisse|kettle\s*sour|gose|lambic|gueuze)\b/i.test(text);
 }
 
 function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   if (filter === 'all') return true;
-  const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
+  const text = `${r.name} ${r.styleName}`;
   if (filter === 'neipa') return isNeipa(r);
   if (filter === 'smoothie') return isSmoothieSour(r) || isClassicSour(r);
   if (filter === 'ipa') {
     return (
-      ['21A', '18B', '21C', '22A', '11C'].includes(r.styleId) ||
-      hay.includes('ipa') ||
-      hay.includes('pale ale') ||
-      hay.includes('esb')
+      ['21A', '18B', '21C', '22A'].includes(r.styleId) ||
+      /\b(ipa|dipa|pale\s+ale)\b/i.test(text)
     );
   }
   if (filter === 'lager') {
     return (
       ['4A', '5D', '3B', '6A', '5B', '7A', '8B', '9A', '9C', '32A'].includes(r.styleId) ||
-      hay.includes('pils') ||
-      hay.includes('helles') ||
-      hay.includes('lager') ||
-      hay.includes('märzen') ||
-      hay.includes('kölsch') ||
-      hay.includes('kellerbier') ||
-      hay.includes('schwarzbier') ||
-      hay.includes('bock') ||
-      hay.includes('rauchbier')
+      /\b(pils|pilsner|helles|lager|märzen|kölsch|kellerbier|schwarzbier|doppelbock|rauchbier)\b/i.test(text)
     );
   }
   if (filter === 'wheat') {
     return (
       ['10A', '10B', '23A'].includes(r.styleId) ||
-      hay.includes('weizen') ||
-      hay.includes('weißbier') ||
-      hay.includes('witbier') ||
-      hay.includes('weisse')
+      /\b(weizen|weißbier|witbier|berliner\s+weisse|dunkelweizen)\b/i.test(text)
     );
   }
   if (filter === 'dark') {
     return (
       ['15B', '20C', '7B', '8B', '9A', '9C', '10B', '32A'].includes(r.styleId) ||
-      hay.includes('stout') ||
-      hay.includes('porter') ||
-      hay.includes('altbier') ||
-      hay.includes('bock') ||
-      hay.includes('dunkel') ||
-      hay.includes('schwarz') ||
-      hay.includes('rauch')
+      /\b(stout|porter|altbier|doppelbock|schwarzbier|dunkelweizen|dunkles)\b/i.test(text)
     );
   }
   if (filter === 'belgian') {
     return (
-      ['24A', '25B', '23A', '32A', '11C'].includes(r.styleId) ||
-      hay.includes('belg') ||
-      hay.includes('tripel') ||
-      hay.includes('saison') ||
-      hay.includes('witbier') ||
-      hay.includes('sour') ||
-      hay.includes('rauch') ||
-      hay.includes('esb')
+      ['24A', '25B', '11C', '32A'].includes(r.styleId) ||
+      /\b(belgisch|tripel|dubbel|quadrupel|saison|witbier|esb|strong\s+bitter|rauchbier)\b/i.test(text)
     );
   }
   return true;
