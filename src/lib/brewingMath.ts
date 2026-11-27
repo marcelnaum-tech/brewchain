@@ -407,16 +407,18 @@ export function calculateWaterChemistry(
   // CaCl2·2H2O: 272.6 mg Ca, 482.3 mg Cl per g
   // MgSO4·7H2O (Epsom): 98.6 mg Mg, 389.7 mg SO4 per g
   // NaCl: 393.4 mg Na, 606.6 mg Cl per g
+  // NaHCO3 (Natron): 273.7 mg Na, 726.3 mg HCO3 per g
+  const nahco3 = additions.nahco3Grams || 0;
   const ca = source.ca + (additions.caso4Grams * 232.8 + additions.cacl2Grams * 272.6) / vol;
   const mg = source.mg + (additions.mgso4Grams * 98.6) / vol;
-  const na = source.na + (additions.naclGrams * 393.4) / vol;
+  const na = source.na + (additions.naclGrams * 393.4 + nahco3 * 273.7) / vol;
   const cl = source.cl + (additions.cacl2Grams * 482.3 + additions.naclGrams * 606.6) / vol;
   const so4 = source.so4 + (additions.caso4Grams * 557.7 + additions.mgso4Grams * 389.7) / vol;
 
-  // 1 ml of 80% lactic acid (~1.2 g/ml, 80% = 0.96 g pure, MW 90.08 -> 10.66 mEq)
-  // Neutralizes 10.66 * 61 = 650 mg HCO3
+  // 1 ml of 80% lactic acid neutralizes ~650 mg HCO3; 1 g NaHCO3 adds ~726.3 mg HCO3
+  const hco3FromNatron = (nahco3 * 726.3) / vol;
   const hco3Neutralized = (additions.lacticAcid80Ml * 650) / vol;
-  const hco3 = Math.max(0, source.hco3 - hco3Neutralized);
+  const hco3 = Math.max(0, source.hco3 + hco3FromNatron - hco3Neutralized);
 
   // Carbonate hardness (°dH) = HCO3 / 21.8
   const khDh = hco3 / 21.8;
@@ -449,6 +451,73 @@ export function calculateWaterChemistry(
     estimatedMashPh,
     so4ClRatio,
     balanceLabel,
+  };
+}
+
+/**
+ * Automatically calculates optimal brewing salt & acid/baking-soda additions
+ * to match the target beer water profile and hit an ideal mash pH (~5.38).
+ */
+export function calculateOptimalWaterAdditions(
+  source: WaterProfile,
+  target: WaterProfile,
+  waterVolumeL: number,
+  estimatedBeerEbc = 12
+): WaterAdditions {
+  const vol = Math.max(1, waterVolumeL);
+  const roundHalf = (v: number) => Math.max(0, Math.round(v * 2) / 2);
+
+  // 1) Magnesium via Bittersalz (MgSO4·7H2O) — only up to needed SO4 so we don't overshoot SO4
+  const needMg = Math.max(0, target.mg - source.mg);
+  const needSo4Init = Math.max(0, target.so4 - source.so4);
+  const mgso4ByMg = (needMg * vol) / 98.6;
+  const mgso4BySo4 = (needSo4Init * vol) / 389.7;
+  const mgso4Grams = roundHalf(Math.min(mgso4ByMg, mgso4BySo4));
+
+  // 2) Remaining Sulfate via Braugips (CaSO4·2H2O)
+  const so4FromEpsom = (mgso4Grams * 389.7) / vol;
+  const remSo4 = Math.max(0, target.so4 - (source.so4 + so4FromEpsom));
+  const caso4Grams = roundHalf((remSo4 * vol) / 557.7);
+
+  // 3) Chloride via Calciumchlorid (CaCl2·2H2O)
+  const needCl = Math.max(0, target.cl - source.cl);
+  const cacl2Grams = roundHalf((needCl * vol) / 482.3);
+
+  // 4) Check resulting mash pH after mineral salts (target ideal mash pH = 5.38)
+  const baseAdditions: WaterAdditions = {
+    caso4Grams,
+    cacl2Grams,
+    mgso4Grams,
+    naclGrams: 0,
+    nahco3Grams: 0,
+    lacticAcid80Ml: 0,
+  };
+  const baseCalc = calculateWaterChemistry(source, baseAdditions, vol, estimatedBeerEbc);
+
+  let lacticAcid80Ml = 0;
+  let nahco3Grams = 0;
+  const targetMashPh = 5.38;
+
+  if (baseCalc.estimatedMashPh > 5.42) {
+    // Need to reduce HCO3 with 80% lactic acid
+    // ΔpH = ΔRA * 0.028, ΔRA = ΔHCO3 / 21.8  => ΔHCO3 = (ΔpH / 0.028) * 21.8
+    const deltaPh = baseCalc.estimatedMashPh - targetMashPh;
+    const neededHco3Drop = Math.min(source.hco3, (deltaPh / 0.028) * 21.8);
+    lacticAcid80Ml = roundHalf((neededHco3Drop * vol) / 650);
+  } else if (baseCalc.estimatedMashPh < 5.28) {
+    // Dark stout/roasted malts on soft water -> lift mash pH safely with Natron (NaHCO3)
+    const deltaPh = targetMashPh - baseCalc.estimatedMashPh;
+    const neededHco3Add = (deltaPh / 0.028) * 21.8;
+    nahco3Grams = roundHalf((neededHco3Add * vol) / 726.3);
+  }
+
+  return {
+    caso4Grams,
+    cacl2Grams,
+    mgso4Grams,
+    naclGrams: 0,
+    nahco3Grams,
+    lacticAcid80Ml,
   };
 }
 

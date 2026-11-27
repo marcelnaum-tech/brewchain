@@ -153,6 +153,7 @@ export interface WaterAdditions {
   cacl2Grams: number; // Calciumchlorid Dihydrat
   mgso4Grams: number; // Bittersalz
   naclGrams: number;  // Kochsalz
+  nahco3Grams: number; // Natron (pH-Puffer für dunkle Stouts)
   lacticAcid80Ml: number; // Milchsäure 80%
 }
 

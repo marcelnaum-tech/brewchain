@@ -7,6 +7,7 @@ import {
   CloudDownload,
   Copy,
   Download,
+  Droplets,
   ExternalLink,
   Flame,
   Globe,
@@ -19,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { EquipmentProfile, HopUse, Recipe } from '../types/brewing';
-import { BJCP_STYLES } from '../data/defaults';
+import { BJCP_STYLES, TARGET_WATER_PROFILES } from '../data/defaults';
 import {
   calculateGrainfatherG30Volumes,
   calculateRecipeMetrics,
@@ -40,6 +41,7 @@ interface RecipesViewProps {
   onDeleteRecipe: (id: string) => void;
   onImportRecipes: (recipes: Recipe[]) => void;
   onStartBatch: (recipeId: string) => void;
+  onOpenWaterForRecipe: (recipeId: string) => void;
 }
 
 type StyleFilterId = 'all' | 'neipa' | 'smoothie' | 'ipa' | 'lager' | 'wheat' | 'dark' | 'belgian';
@@ -191,6 +193,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
   onDeleteRecipe,
   onImportRecipes,
   onStartBatch,
+  onOpenWaterForRecipe,
 }) => {
   const [search, setSearch] = useState('');
   const [styleFilter, setStyleFilter] = useState<StyleFilterId>('all');
@@ -423,6 +426,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
           onSelectRecipe(copy.id);
         }}
         onStartBatch={() => onStartBatch(selectedRecipe.id)}
+        onOpenWater={() => onOpenWaterForRecipe(selectedRecipe.id)}
       />
     );
   }
@@ -854,6 +858,7 @@ interface RecipeEditorProps {
   onDelete: () => void;
   onDuplicate: () => void;
   onStartBatch: () => void;
+  onOpenWater: () => void;
 }
 
 const StyleBar: React.FC<{
@@ -910,6 +915,7 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
   onDelete,
   onDuplicate,
   onStartBatch,
+  onOpenWater,
 }) => {
   const [showLogoPicker, setShowLogoPicker] = useState(false);
   const [customScaleL, setCustomScaleL] = useState(String(recipe.batchSizeL));
@@ -1216,6 +1222,34 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
                   ? `+${g30.boilHeadroomRemainingL.toFixed(1)} L Freibord`
                   : `${g30.boilHeadroomRemainingL.toFixed(1)} L ÜBERLAUF!`}
               </span>
+            </div>
+
+            {/* Recipe Water Profile Selection + Direct Jump to Water Tab */}
+            <div className="border-t border-white/[0.08] pt-2.5 space-y-1.5">
+              <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                <Droplets className="h-3 w-3" /> Ziel-Wasserprofil
+              </label>
+              <div className="flex gap-1.5">
+                <select
+                  value={recipe.waterTargetProfileId || 'helles'}
+                  onChange={(e) => update({ waterTargetProfileId: e.target.value })}
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-100"
+                >
+                  {TARGET_WATER_PROFILES.map((wp) => (
+                    <option key={wp.id} value={wp.id}>
+                      {wp.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={onOpenWater}
+                  className="shrink-0 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[10px] font-bold text-sky-300 hover:bg-sky-500/25"
+                  title="Brausalze & Milchsäure im Wasser-Tab berechnen"
+                >
+                  Salze →
+                </button>
+              </div>
             </div>
           </div>
         </div>

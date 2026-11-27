@@ -25,6 +25,7 @@ interface FermentationViewProps {
   activeBatchId: string | null;
   onSelectBatch: (id: string) => void;
   onUpdateBatch: (batch: Batch) => void;
+  onDeleteBatch: (id: string) => void;
 }
 
 export const FermentationView: React.FC<FermentationViewProps> = ({
@@ -33,6 +34,7 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
   activeBatchId,
   onSelectBatch,
   onUpdateBatch,
+  onDeleteBatch,
 }) => {
   const batch = useMemo(
     () => batches.find((b) => b.id === activeBatchId) ?? batches[0] ?? null,
@@ -191,6 +193,19 @@ export const FermentationView: React.FC<FermentationViewProps> = ({
           >
             <Upload className="h-3.5 w-3.5 text-sky-400" />
             iSpindel / Tilt CSV/JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm(`Sud „${batch.name}“ wirklich unwiderruflich löschen?`)) {
+                onDeleteBatch(batch.id);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+            title="Diesen Sud löschen"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Sud löschen
           </button>
         </div>
       </div>

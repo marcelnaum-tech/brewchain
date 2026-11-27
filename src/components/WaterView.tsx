@@ -1,28 +1,90 @@
-import React, { useState } from 'react';
-import { Droplets, RotateCcw } from 'lucide-react';
-import { WaterAdditions, WaterProfile } from '../types/brewing';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Calculator, Droplets, RotateCcw } from 'lucide-react';
+import { EquipmentProfile, Recipe, WaterAdditions, WaterProfile } from '../types/brewing';
 import { DEFAULT_SOURCE_WATER, TARGET_WATER_PROFILES } from '../data/defaults';
-import { calculateWaterChemistry } from '../lib/brewingMath';
+import {
+  calculateGrainfatherG30Volumes,
+  calculateOptimalWaterAdditions,
+  calculateRecipeMetrics,
+  calculateWaterChemistry,
+} from '../lib/brewingMath';
 
 interface WaterViewProps {
   sourceWater: WaterProfile;
+  recipes: Recipe[];
+  equipment: EquipmentProfile;
+  initialRecipeId: string | null;
   onUpdateSourceWater: (w: WaterProfile) => void;
 }
 
-export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourceWater }) => {
+export const WaterView: React.FC<WaterViewProps> = ({
+  sourceWater,
+  recipes,
+  equipment,
+  initialRecipeId,
+  onUpdateSourceWater,
+}) => {
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>(initialRecipeId || '');
   const [targetId, setTargetId] = useState(TARGET_WATER_PROFILES[1].id);
   const [waterVolumeL, setWaterVolumeL] = useState(28);
   const [beerEbc, setBeerEbc] = useState(10);
+  const [calcNotice, setCalcNotice] = useState<string | null>(null);
   const [additions, setAdditions] = useState<WaterAdditions>({
     caso4Grams: 1.0,
     cacl2Grams: 3.0,
     mgso4Grams: 0,
     naclGrams: 0,
+    nahco3Grams: 0,
     lacticAcid80Ml: 0,
   });
 
+  const applyRecipeWaterContext = (recipeId: string, autoCalculate = false) => {
+    setSelectedRecipeId(recipeId);
+    const rec = recipes.find((r) => r.id === recipeId);
+    if (!rec) return;
+
+    const vols = calculateGrainfatherG30Volumes(rec, equipment);
+    const metrics = calculateRecipeMetrics(rec, equipment);
+    const roundedVol = Math.round(vols.totalWaterL * 10) / 10;
+    const roundedEbc = Math.max(3, Math.round(metrics.ebc));
+    const profileId =
+      rec.waterTargetProfileId && TARGET_WATER_PROFILES.some((p) => p.id === rec.waterTargetProfileId)
+        ? rec.waterTargetProfileId
+        : TARGET_WATER_PROFILES[1].id;
+
+    setWaterVolumeL(roundedVol);
+    setBeerEbc(roundedEbc);
+    setTargetId(profileId);
+
+    if (autoCalculate) {
+      const targetProfile = TARGET_WATER_PROFILES.find((p) => p.id === profileId) ?? TARGET_WATER_PROFILES[0];
+      const optimal = calculateOptimalWaterAdditions(sourceWater, targetProfile, roundedVol, roundedEbc);
+      setAdditions(optimal);
+      setCalcNotice(
+        `Brausalze & Säure automatisch für „${rec.name}“ (${targetProfile.name}, ${roundedVol} L) berechnet!`
+      );
+    } else {
+      setCalcNotice(null);
+    }
+  };
+
+  useEffect(() => {
+    if (initialRecipeId) {
+      applyRecipeWaterContext(initialRecipeId, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRecipeId]);
+
   const target = TARGET_WATER_PROFILES.find((t) => t.id === targetId) ?? TARGET_WATER_PROFILES[0];
   const calc = calculateWaterChemistry(sourceWater, additions, waterVolumeL, beerEbc);
+
+  const handleAutoCalculate = () => {
+    const optimal = calculateOptimalWaterAdditions(sourceWater, target, waterVolumeL, beerEbc);
+    setAdditions(optimal);
+    setCalcNotice(
+      `Optimal berechnet für ${target.name} (${waterVolumeL} L, ${beerEbc} EBC) – Ziel Maische-pH ~5,38!`
+    );
+  };
 
   const ions: { key: keyof Pick<WaterProfile, 'ca' | 'mg' | 'na' | 'cl' | 'so4' | 'hco3'>; label: string }[] = [
     { key: 'ca', label: 'Calcium (Ca²⁺)' },
@@ -37,22 +99,79 @@ export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourc
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-stone-100 sm:text-2xl">Brauwasser-Aufbereitung</h1>
           <p className="text-xs text-stone-400">
-            Salze, Milchsäure, Restalkalität (°dH), SO₄:Cl-Verhältnis & geschätzter Maische-pH
+            Rezept wählen → hinterlegtes Wasserprofil laden → Brausalze &amp; Milchsäure per 1-Klick berechnen
           </p>
         </div>
-        <button
-          onClick={() =>
-            setAdditions({ caso4Grams: 0, cacl2Grams: 0, mgso4Grams: 0, naclGrams: 0, lacticAcid80Ml: 0 })
-          }
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-xs text-stone-300 hover:bg-stone-700"
-        >
-          <RotateCcw className="h-3.5 w-3.5" /> Zugaben zurücksetzen
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleAutoCalculate}
+            className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+          >
+            <Calculator className="h-3.5 w-3.5" />
+            Brausalze berechnen
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAdditions({
+                caso4Grams: 0,
+                cacl2Grams: 0,
+                mgso4Grams: 0,
+                naclGrams: 0,
+                nahco3Grams: 0,
+                lacticAcid80Ml: 0,
+              });
+              setCalcNotice(null);
+            }}
+            className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Zurücksetzen
+          </button>
+        </div>
       </div>
+
+      {/* Recipe Water Profile Selector Bar */}
+      <div className="glass-card flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5 text-xs">
+          <BookOpen className="h-4 w-4 shrink-0 text-amber-400" />
+          <span className="font-semibold text-zinc-200">Wasserprofil aus Rezept laden:</span>
+        </div>
+        <div className="flex flex-1 flex-wrap items-center gap-2 sm:max-w-xl">
+          <select
+            value={selectedRecipeId}
+            onChange={(e) => applyRecipeWaterContext(e.target.value, false)}
+            className="min-w-[220px] flex-1 rounded-xl border border-white/15 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-100"
+          >
+            <option value="">— Rezept auswählen (übernimmt Profil, Liter &amp; EBC) —</option>
+            {recipes.map((r) => {
+              const wp = TARGET_WATER_PROFILES.find((p) => p.id === r.waterTargetProfileId);
+              return (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({wp ? wp.name : 'Standard'})
+                </option>
+              );
+            })}
+          </select>
+          <button
+            type="button"
+            onClick={handleAutoCalculate}
+            className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25"
+          >
+            Berechnen
+          </button>
+        </div>
+      </div>
+
+      {calcNotice && (
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-300">
+          ✓ {calcNotice}
+        </div>
+      )}
 
       {/* KPI Banner */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -78,6 +197,7 @@ export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourc
           <div className="mt-2 flex items-center gap-2">
             <input
               type="number"
+              step="0.5"
               value={waterVolumeL}
               onChange={(e) => setWaterVolumeL(Number(e.target.value))}
               className="metric-num w-20 rounded-xl border border-white/10 bg-zinc-950/75 px-2.5 py-1 text-xl font-bold text-white"
@@ -139,16 +259,26 @@ export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourc
 
         {/* Salt & Acid Additions */}
         <div className="glass-card space-y-3 rounded-3xl p-5">
-          <h2 className="text-sm font-semibold text-stone-100">2. Brausalze & Milchsäure</h2>
-          <div className="space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-stone-100">2. Brausalze &amp; Milchsäure</h2>
+            <button
+              type="button"
+              onClick={handleAutoCalculate}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/30"
+            >
+              <Calculator className="h-3 w-3" /> Auto-Berechnung
+            </button>
+          </div>
+          <div className="space-y-2 text-xs">
             {[
               { key: 'caso4Grams', label: 'Braugips (CaSO₄ · 2H₂O)', unit: 'g', hint: 'Erhöht Sulfat (Hopfenbittere) & Ca' },
-              { key: 'cacl2Grams', label: 'Calciumchlorid (CaCl₂ · 2H₂O)', unit: 'g', hint: 'Erhöht Chlorid (Malzfülle) & Ca' },
+              { key: 'cacl2Grams', label: 'Calciumchlorid (CaCl₂ · 2H₂O)', unit: 'g', hint: 'Erhöht Chlorid (Malzfülle / NEIPA) & Ca' },
               { key: 'mgso4Grams', label: 'Bittersalz (MgSO₄ · 7H₂O)', unit: 'g', hint: 'Erhöht Magnesium & Sulfat' },
               { key: 'naclGrams', label: 'Kochsalz (NaCl, unjodiert)', unit: 'g', hint: 'Rundet Vollmundigkeit ab' },
+              { key: 'nahco3Grams', label: 'Natron (NaHCO₃)', unit: 'g', hint: 'Hebt Maische-pH bei dunklen Stouts' },
               { key: 'lacticAcid80Ml', label: 'Milchsäure 80%', unit: 'ml', hint: 'Senkt Restalkalität & Maische-pH' },
             ].map((field) => {
-              const val = additions[field.key as keyof WaterAdditions];
+              const val = additions[field.key as keyof WaterAdditions] ?? 0;
               return (
                 <div key={field.key} className="rounded-xl bg-[#14110f] p-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -165,7 +295,7 @@ export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourc
                         onChange={(e) =>
                           setAdditions({ ...additions, [field.key]: Math.max(0, Number(e.target.value)) })
                         }
-                        className="w-16 rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-right font-semibold text-amber-300"
+                        className="metric-num w-16 rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-right font-semibold text-amber-300"
                       />
                       <span className="w-5 text-stone-400">{field.unit}</span>
                     </div>
@@ -210,11 +340,11 @@ export const WaterView: React.FC<WaterViewProps> = ({ sourceWater, onUpdateSourc
                   className="grid grid-cols-4 items-center rounded-lg bg-[#14110f] px-2.5 py-2"
                 >
                   <span className="font-medium text-stone-300">{ion.key.toUpperCase()}</span>
-                  <span className="text-right text-stone-500">{sourceWater[ion.key]}</span>
-                  <span className={`text-right font-bold ${close ? 'text-emerald-400' : 'text-amber-300'}`}>
+                  <span className="metric-num text-right text-stone-500">{sourceWater[ion.key]}</span>
+                  <span className={`metric-num text-right font-bold ${close ? 'text-emerald-400' : 'text-amber-300'}`}>
                     {resVal}
                   </span>
-                  <span className="text-right text-stone-400">{tgtVal}</span>
+                  <span className="metric-num text-right text-stone-400">{tgtVal}</span>
                 </div>
               );
             })}

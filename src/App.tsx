@@ -46,6 +46,7 @@ export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [tab, setTab] = useState<NavTab>('dashboard');
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
+  const [waterRecipeId, setWaterRecipeId] = useState<string | null>(null);
   const [activeBatchId, setActiveBatchId] = useState<string | null>(() => loadAppState().batches[0]?.id ?? null);
 
   useEffect(() => {
@@ -99,6 +100,16 @@ export default function App() {
       ...prev,
       batches: prev.batches.map((b) => (b.id === updated.id ? updated : b)),
     }));
+  };
+
+  const handleDeleteBatch = (batchId: string) => {
+    setState((prev) => {
+      const remaining = prev.batches.filter((b) => b.id !== batchId);
+      if (activeBatchId === batchId) {
+        setActiveBatchId(remaining[0]?.id ?? null);
+      }
+      return { ...prev, batches: remaining };
+    });
   };
 
   const handleDeductInventory = (batchId: string) => {
@@ -265,6 +276,10 @@ export default function App() {
               onDeleteRecipe={handleDeleteRecipe}
               onImportRecipes={handleImportRecipes}
               onStartBatch={handleCreateBatch}
+              onOpenWaterForRecipe={(recId) => {
+                setWaterRecipeId(recId);
+                setTab('water');
+              }}
             />
           )}
           {tab === 'brewday' && (
@@ -286,11 +301,15 @@ export default function App() {
               activeBatchId={activeBatchId}
               onSelectBatch={setActiveBatchId}
               onUpdateBatch={handleUpdateBatch}
+              onDeleteBatch={handleDeleteBatch}
             />
           )}
           {tab === 'water' && (
             <WaterView
               sourceWater={state.sourceWater}
+              recipes={state.recipes}
+              equipment={state.equipment}
+              initialRecipeId={waterRecipeId}
               onUpdateSourceWater={(w) => setState((prev) => ({ ...prev, sourceWater: w }))}
             />
           )}
