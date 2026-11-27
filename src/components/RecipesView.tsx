@@ -41,11 +41,12 @@ interface RecipesViewProps {
   onStartBatch: (recipeId: string) => void;
 }
 
-type StyleFilterId = 'all' | 'neipa' | 'ipa' | 'lager' | 'wheat' | 'dark' | 'belgian';
+type StyleFilterId = 'all' | 'neipa' | 'smoothie' | 'ipa' | 'lager' | 'wheat' | 'dark' | 'belgian';
 
 const STYLE_FILTERS: { id: StyleFilterId; label: string; highlight?: boolean }[] = [
   { id: 'all', label: 'Alle Biere' },
   { id: 'neipa', label: 'NEIPA / Hazy', highlight: true },
+  { id: 'smoothie', label: 'Smoothie / Sour', highlight: true },
   { id: 'ipa', label: 'IPA & Pale Ale' },
   { id: 'lager', label: 'Pils, Helles & Lager' },
   { id: 'wheat', label: 'Weißbier / Weizen' },
@@ -64,10 +65,25 @@ function isNeipa(r: Recipe): boolean {
   );
 }
 
+function isSmoothieSour(r: Recipe): boolean {
+  const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
+  return (
+    r.styleId === '27S' ||
+    r.styleId === '23A' ||
+    hay.includes('smoothie') ||
+    hay.includes('pastry') ||
+    hay.includes('lassi') ||
+    hay.includes('bianca') ||
+    hay.includes('sour') ||
+    hay.includes('gose')
+  );
+}
+
 function matchesFilter(r: Recipe, filter: StyleFilterId): boolean {
   if (filter === 'all') return true;
   const hay = `${r.styleId} ${r.styleName} ${r.name} ${(r.tags || []).join(' ')}`.toLowerCase();
   if (filter === 'neipa') return isNeipa(r);
+  if (filter === 'smoothie') return isSmoothieSour(r);
   if (filter === 'ipa') {
     return (
       ['21A', '18B', '21C', '22A', '11C'].includes(r.styleId) ||
@@ -225,6 +241,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
     const counts: Record<StyleFilterId, number> = {
       all: recipes.length,
       neipa: 0,
+      smoothie: 0,
       ipa: 0,
       lager: 0,
       wheat: 0,
@@ -727,6 +744,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             const m = calculateRecipeMetrics(recipe, equipment);
             const vol = calculateGrainfatherG30Volumes(recipe, equipment);
             const neipaBadge = isNeipa(recipe);
+            const sourBadge = isSmoothieSour(recipe);
             const hex = ebcToHex(m.ebc);
             return (
               <div
@@ -775,6 +793,11 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                           {neipaBadge && (
                             <span className="rounded-full bg-gradient-to-r from-amber-500/25 to-orange-500/25 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/30">
                               NEIPA
+                            </span>
+                          )}
+                          {sourBadge && (
+                            <span className="rounded-full bg-gradient-to-r from-rose-500/25 to-pink-500/25 px-2 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-rose-400/30">
+                              SMOOTHIE SOUR
                             </span>
                           )}
                         </div>
@@ -1578,6 +1601,89 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
             />
           </div>
         </div>
+      </div>
+
+      {/* Miscs: Fruit Purees, Spices, Salts, Rice Hulls */}
+      <div className="glass-card rounded-3xl p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-zinc-100">
+            Zusätze, Fruchtpürees &amp; Gewürze ({recipe.miscs.length})
+          </h3>
+          <button
+            onClick={() =>
+              update({
+                miscs: [
+                  ...recipe.miscs,
+                  { id: uid('mi'), name: 'Fruchtpüree / Gewürz', amount: '1,0 kg', use: 'Gärung', time: 'Nach Hauptgärung' },
+                ],
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-medium text-rose-300 hover:bg-rose-500/25"
+          >
+            <Plus className="h-3.5 w-3.5" /> Zusatz / Frucht
+          </button>
+        </div>
+        {recipe.miscs.length === 0 ? (
+          <p className="text-xs text-zinc-500">
+            Keine Zusätze hinterlegt (z. B. Fruchtpüree, Meersalz, Vanille, Koriander, Reisspelzen oder Irish Moss).
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {recipe.miscs.map((mi) => (
+              <div key={mi.id} className="grid grid-cols-12 items-center gap-1.5 rounded-xl bg-zinc-950/75 p-2 text-xs">
+                <input
+                  value={mi.name}
+                  onChange={(e) =>
+                    update({
+                      miscs: recipe.miscs.map((x) => (x.id === mi.id ? { ...x, name: e.target.value } : x)),
+                    })
+                  }
+                  className="col-span-4 rounded border border-white/10 bg-zinc-900 px-2 py-1 text-zinc-100"
+                />
+                <input
+                  value={mi.amount}
+                  onChange={(e) =>
+                    update({
+                      miscs: recipe.miscs.map((x) => (x.id === mi.id ? { ...x, amount: e.target.value } : x)),
+                    })
+                  }
+                  className="col-span-2 rounded border border-white/10 bg-zinc-900 px-2 py-1 text-zinc-100"
+                />
+                <select
+                  value={mi.use}
+                  onChange={(e) =>
+                    update({
+                      miscs: recipe.miscs.map((x) =>
+                        x.id === mi.id ? { ...x, use: e.target.value as 'Maische' | 'Kochen' | 'Gärung' | 'Abfüllung' } : x
+                      ),
+                    })
+                  }
+                  className="col-span-2 rounded border border-white/10 bg-zinc-900 px-1.5 py-1 text-zinc-200"
+                >
+                  <option value="Maische">Maische</option>
+                  <option value="Kochen">Kochen</option>
+                  <option value="Gärung">Gärung</option>
+                  <option value="Abfüllung">Abfüllung</option>
+                </select>
+                <input
+                  value={mi.time}
+                  onChange={(e) =>
+                    update({
+                      miscs: recipe.miscs.map((x) => (x.id === mi.id ? { ...x, time: e.target.value } : x)),
+                    })
+                  }
+                  className="col-span-3 rounded border border-white/10 bg-zinc-900 px-2 py-1 text-zinc-300"
+                />
+                <button
+                  onClick={() => update({ miscs: recipe.miscs.filter((x) => x.id !== mi.id) })}
+                  className="col-span-1 flex justify-end text-zinc-500 hover:text-red-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

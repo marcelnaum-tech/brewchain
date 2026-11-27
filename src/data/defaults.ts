@@ -281,6 +281,18 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ebcMin: 24, ebcMax: 44,
     abvMin: 4.8, abvMax: 6.0,
     description: 'Fränkisches Märzen veredelt mit Buchenholz-Rauchmalz für feine Schinken-/Lagerfeuernoten.'
+  },
+  {
+    id: '27S',
+    code: '27S',
+    name: 'Smoothie / Pastry Sour (Lassi Gose)',
+    category: 'Moderne Frucht-Sauerbiere',
+    ogMin: 1.052, ogMax: 1.070,
+    fgMin: 1.014, fgMax: 1.024,
+    ibuMin: 4, ibuMax: 12,
+    ebcMin: 5, ebcMax: 22,
+    abvMin: 4.8, abvMax: 7.0,
+    description: 'Dickflüssiges, cremig-fruchtiges Pastry-/Smoothie-Sauerbier mit Weizen, Hafer, Laktose, Meersalz und massiven Fruchtpüree-Gaben (z. B. Omnipollo Bianca Stil).'
   }
 ];
 

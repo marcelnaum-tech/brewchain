@@ -574,5 +574,229 @@ export const COMMUNITY_RECIPES: Recipe[] = [
     ],
     createdAt: '2026-11-22T13:00:00Z',
     updatedAt: '2026-11-22T13:00:00Z'
+  },
+
+  // ===================== SMOOTHIE / PASTRY SOUR (OMNIPOLLO BIANCA STIL) =====================
+  {
+    id: 'rec-bianca-mango-lassi-g30',
+    name: 'Omnipollo Bianca – Mango Lassi Gose Stil',
+    styleId: '27S',
+    styleName: 'Smoothie / Pastry Sour (Lassi Gose)',
+    author: 'Omnipollo Bianca Inspiriert (G30 Edition)',
+    source: 'Smoothie Sour Kollektion',
+    imageUrl: logo('smoothie-sour'),
+    tags: ['Smoothie Sour', 'Sour', 'Omnipollo', 'Bianca', 'Gose', 'Mango'],
+    batchSizeL: 20,
+    boilTimeMin: 60,
+    efficiencyPercent: 70,
+    fermentationTempC: 21,
+    carbonationGL: 5.2,
+    description: 'Der weltberühmte Omnipollo-Bianca-Klassiker: dickflüssig-cremige Mango-Lassi-Gose mit Laktose, einer Prise Meersalz, Vanille und 2 kg reifem Mango-Püree.',
+    notes: 'Säuerung super einfach mit 2x Lallemand Philly Sour (220 g Dextrose im Kochkessel steigert die Milchsäure!) ODER klassisch als Kettle Sour (pH 3,4 mit Lactobacillus + US-05). Laktose & Meersalz 15 min vor Kochende zugeben. Mango-Püree & Vanilleschote nach der Hauptgärung geben. WICHTIG bei Smoothie Sours: Entweder im Keg kalt lagern ODER vor Flaschenabfüllung stabilisieren/pasteurisieren (sonst Flaschenbomben-Gefahr durch Restfruchtzucker)!',
+    waterTargetProfileId: 'weissbier',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner Malz', amountKg: 2.3, ebc: 3.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Weizenmalz hell', amountKg: 1.45, ebc: 4, yieldPercent: 82, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken (zart)', amountKg: 0.6, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'CaraPils', amountKg: 0.25, ebc: 4, yieldPercent: 75, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Laktose / Milchzucker (15 min Kochen)', amountKg: 0.45, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f6', name: 'Dextrose (Säure-Boost für Philly Sour)', amountKg: 0.22, ebc: 0, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Mittelfrüh / Saazer', amountGrams: 12, alphaAcid: 4.2, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'Lallemand Philly Sour (oder Kettle Sour + US-05)', lab: 'Lallemand', attenuation: 72, amount: '2 Päckchen (22 g)', tempMinC: 20, tempMaxC: 24, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast (Cremiger Körper)', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen (G30 Läuterhilfe)', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Meersalz (unjodiert)', amount: '14 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Koriandersamen (leicht gemörsert)', amount: '8 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi4', name: 'Mango-Fruchtpüree (aseptisch / pasteurisiert)', amount: '2,0 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi5', name: 'Bourbon-Vanilleschote (aufgekratzt)', amount: '1 Stk', use: 'Gärung', time: 'Mit dem Mango-Püree' }
+    ],
+    createdAt: '2026-11-27T20:00:00Z',
+    updatedAt: '2026-11-27T20:00:00Z'
+  },
+  {
+    id: 'rec-bianca-blueberry-pancake-g30',
+    name: 'Omnipollo Bianca – Blueberry Maple Pancake Lassi Gose',
+    styleId: '27S',
+    styleName: 'Smoothie / Pastry Sour (Lassi Gose)',
+    author: 'Omnipollo Bianca Inspiriert (G30 Edition)',
+    source: 'Smoothie Sour Kollektion',
+    imageUrl: logo('smoothie-sour'),
+    tags: ['Smoothie Sour', 'Sour', 'Omnipollo', 'Bianca', 'Blueberry', 'Pastry'],
+    batchSizeL: 20,
+    boilTimeMin: 60,
+    efficiencyPercent: 70,
+    fermentationTempC: 21,
+    carbonationGL: 5.0,
+    description: 'Tiefviolettes Kult-Pastry-Sour wie Blaubeer-Pfannkuchen mit Ahornsirup, Bourbon-Vanille, Laktose und feiner Gose-Salznote.',
+    notes: 'Ahornsirup (dunkler Grade A) erst zusammen mit dem Blaubeer-Püree nach der Hauptgärung zugeben, damit das Ahorn-Aroma nicht ausgegast wird. WICHTIG: Bei unvergorenem Restpüree im Keg eiskalt lagern oder vor Abfüllung stabilisieren!',
+    waterTargetProfileId: 'weissbier',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner Malz', amountKg: 2.3, ebc: 3.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Weizenmalz hell', amountKg: 1.4, ebc: 4, yieldPercent: 82, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken', amountKg: 0.65, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'Biscuit / Victory Malz (Pancake-Note)', amountKg: 0.2, ebc: 50, yieldPercent: 75, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Laktose / Milchzucker (15 min Kochen)', amountKg: 0.5, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f6', name: 'Dextrose', amountKg: 0.2, ebc: 0, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Mittelfrüh', amountGrams: 10, alphaAcid: 4.2, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'Lallemand Philly Sour (oder Kettle Sour + US-05)', lab: 'Lallemand', attenuation: 71, amount: '2 Päckchen (22 g)', tempMinC: 20, tempMaxC: 24, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast (Vollmundig)', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Meersalz', amount: '14 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Heidelbeer-/Blaubeerpüree', amount: '1,8 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi4', name: 'Dunkler Ahornsirup (echt)', amount: '250 ml', use: 'Gärung', time: 'Nach Hauptgärung / Kaltseite' },
+      { id: 'mi5', name: 'Bourbon-Vanilleschoten', amount: '2 Stk', use: 'Gärung', time: 'Nach Hauptgärung' }
+    ],
+    createdAt: '2026-11-27T20:05:00Z',
+    updatedAt: '2026-11-27T20:05:00Z'
+  },
+  {
+    id: 'rec-smoothie-pina-colada-g30',
+    name: 'Piña Colada Tropical Smoothie Sour',
+    styleId: '27S',
+    styleName: 'Smoothie / Pastry Sour (Lassi Gose)',
+    author: 'Brewchain Smoothie Sour Kollektion',
+    source: 'Smoothie Sour Kollektion',
+    imageUrl: logo('smoothie-sour'),
+    tags: ['Smoothie Sour', 'Sour', 'Ananas', 'Kokos', 'Sommer'],
+    batchSizeL: 20,
+    boilTimeMin: 60,
+    efficiencyPercent: 70,
+    fermentationTempC: 21,
+    carbonationGL: 5.2,
+    description: 'Sonnengelbes Urlaubs-Smoothie-Sour vollgepackt mit süß-säuerlicher Ananas, gerösteter Kokosnuss, Laktose und cremiger Vanille.',
+    notes: 'Kokoschips (ungesüßt!) vorab bei 160 °C im Backofen 6–8 min goldbraun rösten und auf Küchenpapier entfetten, dann im Hopfenbeutel in die Nachgärung geben – schont den Schaum!',
+    waterTargetProfileId: 'weissbier',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner Malz', amountKg: 2.35, ebc: 3.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Weizenmalz hell', amountKg: 1.4, ebc: 4, yieldPercent: 82, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken', amountKg: 0.65, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'Laktose / Milchzucker', amountKg: 0.45, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f5', name: 'Dextrose', amountKg: 0.22, ebc: 0, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Sabro (Kokos-Touch)', amountGrams: 10, alphaAcid: 14.0, timeMinutes: 15, use: 'Whirlpool', form: 'Pellet', whirlpoolTempC: 76 }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'Lallemand Philly Sour', lab: 'Lallemand', attenuation: 72, amount: '2 Päckchen (22 g)', tempMinC: 20, tempMaxC: 24, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Meersalz', amount: '10 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Ananaspüree (aseptisch)', amount: '2,0 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi4', name: 'Kokoschips (geröstet, ungesüßt)', amount: '300 g', use: 'Gärung', time: '3–4 Tage im Hopfenbeutel' },
+      { id: 'mi5', name: 'Bourbon-Vanilleschote', amount: '1 Stk', use: 'Gärung', time: 'Nach Hauptgärung' }
+    ],
+    createdAt: '2026-11-27T20:10:00Z',
+    updatedAt: '2026-11-27T20:10:00Z'
+  },
+  {
+    id: 'rec-smoothie-maracuja-guave-g30',
+    name: 'Maracuja-Guave-Pfirsich Smoothie Sour',
+    styleId: '27S',
+    styleName: 'Smoothie / Pastry Sour (Lassi Gose)',
+    author: 'Brewchain Smoothie Sour Kollektion',
+    source: 'Smoothie Sour Kollektion',
+    imageUrl: logo('smoothie-sour'),
+    tags: ['Smoothie Sour', 'Sour', 'Maracuja', 'Guave', 'Tropisch'],
+    batchSizeL: 20,
+    boilTimeMin: 60,
+    efficiencyPercent: 70,
+    fermentationTempC: 21,
+    carbonationGL: 5.3,
+    description: 'Fruchtsaft-Explosion aus spritziger Maracuja, exotischer pinker Guave und samtigem Pfirsich auf seidiger Hafer-Weizen-Laktose-Basis.',
+    notes: 'Maracuja bringt viel natürliche Eigensäure mit – deshalb Dextrose auf 150 g begrenzen, damit die Balance zwischen Süße und Säure perfekt bleibt!',
+    waterTargetProfileId: 'weissbier',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner Malz', amountKg: 2.3, ebc: 3.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Weizenmalz hell', amountKg: 1.4, ebc: 4, yieldPercent: 82, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken', amountKg: 0.7, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'Laktose / Milchzucker', amountKg: 0.5, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f5', name: 'Dextrose', amountKg: 0.15, ebc: 0, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Mittelfrüh', amountGrams: 10, alphaAcid: 4.2, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'Lallemand Philly Sour', lab: 'Lallemand', attenuation: 71, amount: '2 Päckchen (22 g)', tempMinC: 20, tempMaxC: 24, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Meersalz', amount: '12 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Maracuja-Püree', amount: '1,0 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi4', name: 'Pink Guave- & Pfirsichpüree', amount: '1,2 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' }
+    ],
+    createdAt: '2026-11-27T20:15:00Z',
+    updatedAt: '2026-11-27T20:15:00Z'
+  },
+  {
+    id: 'rec-smoothie-berry-cheesecake-g30',
+    name: 'Himbeer-Erdbeer Cheesecake Pastry Sour',
+    styleId: '27S',
+    styleName: 'Smoothie / Pastry Sour (Lassi Gose)',
+    author: 'Brewchain Smoothie Sour Kollektion',
+    source: 'Smoothie Sour Kollektion',
+    imageUrl: logo('smoothie-sour'),
+    tags: ['Smoothie Sour', 'Sour', 'Pastry', 'Himbeere', 'Erdbeere', 'Cheesecake'],
+    batchSizeL: 20,
+    boilTimeMin: 60,
+    efficiencyPercent: 70,
+    fermentationTempC: 21,
+    carbonationGL: 5.0,
+    description: 'Rubinrotes Dessert-Smoothie-Sour mit satter Himbeer- & Erdbeerfrucht, Keksboden-Aroma durch Biscuit-Malz, Laktose und Vanille.',
+    notes: 'Bei Abfüllung ins Keg am besten ein schwimmendes Steigrohr (Floating Dip Tube) nutzen, damit Fruchtfasern nichts verstopfen!',
+    waterTargetProfileId: 'weissbier',
+    fermentables: [
+      { id: 'f1', name: 'Pilsner Malz', amountKg: 2.2, ebc: 3.5, yieldPercent: 81, type: 'Basismalz' },
+      { id: 'f2', name: 'Weizenmalz hell', amountKg: 1.35, ebc: 4, yieldPercent: 82, type: 'Basismalz' },
+      { id: 'f3', name: 'Haferflocken', amountKg: 0.65, ebc: 3, yieldPercent: 75, type: 'Flocken' },
+      { id: 'f4', name: 'Biscuit / Keksmalz', amountKg: 0.3, ebc: 50, yieldPercent: 75, type: 'Spezialmalz' },
+      { id: 'f5', name: 'Laktose / Milchzucker', amountKg: 0.5, ebc: 0, yieldPercent: 76, type: 'Zucker' },
+      { id: 'f6', name: 'Dextrose', amountKg: 0.2, ebc: 0, yieldPercent: 100, type: 'Zucker' }
+    ],
+    hops: [
+      { id: 'h1', name: 'Hallertauer Mittelfrüh', amountGrams: 10, alphaAcid: 4.2, timeMinutes: 60, use: 'Kochen', form: 'Pellet' }
+    ],
+    yeasts: [
+      { id: 'y1', name: 'Lallemand Philly Sour', lab: 'Lallemand', attenuation: 71, amount: '2 Päckchen (22 g)', tempMinC: 20, tempMaxC: 24, type: 'Obergärig' }
+    ],
+    mashSteps: [
+      { id: 'm1', name: 'Kombirast', tempC: 68, durationMin: 60 },
+      { id: 'm2', name: 'Abmaischen', tempC: 76, durationMin: 10 }
+    ],
+    miscs: [
+      { id: 'mi1', name: 'Reisspelzen', amount: '250 g', use: 'Maische', time: 'Beim Einmaischen' },
+      { id: 'mi2', name: 'Meersalz', amount: '12 g', use: 'Kochen', time: '10 min vor Kochende' },
+      { id: 'mi3', name: 'Himbeerpüree', amount: '1,3 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi4', name: 'Erdbeerpüree', amount: '1,0 kg', use: 'Gärung', time: 'Nach Hauptgärung (Tag 7)' },
+      { id: 'mi5', name: 'Bourbon-Vanilleschoten', amount: '2 Stk', use: 'Gärung', time: 'Nach Hauptgärung' }
+    ],
+    createdAt: '2026-11-27T20:20:00Z',
+    updatedAt: '2026-11-27T20:20:00Z'
   }
 ];

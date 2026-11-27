@@ -109,4 +109,11 @@ export const BEER_LOGO_PRESETS: BeerLogoPreset[] = [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="24" fill="#231424"/><circle cx="60" cy="60" r="46" fill="#c084fc" opacity="0.2"/><path d="M32 76 L40 42 L60 58 L80 42 L88 76 Z" fill="#fbbf24"/><rect x="32" y="78" width="56" height="10" rx="4" fill="#d97706"/></svg>`
     ),
   },
+  {
+    id: 'smoothie-sour',
+    label: 'Smoothie Sour',
+    dataUrl: svgToDataUrl(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="55%" stop-color="#ec4899"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs><rect width="120" height="120" rx="24" fill="#1f0f1a"/><circle cx="60" cy="60" r="46" fill="url(#sg)" opacity="0.95"/><circle cx="42" cy="44" r="13" fill="#fde047" opacity="0.5"/><circle cx="76" cy="48" r="11" fill="#fbcfe8" opacity="0.45"/><path d="M24 72 Q44 58 60 72 T96 70 L96 98 L24 98 Z" fill="#1f0f1a" opacity="0.25"/><text x="60" y="72" font-family="system-ui,sans-serif" font-weight="900" font-size="19" fill="#ffffff" text-anchor="middle">SOUR</text></svg>`
+    ),
+  },
 ];
