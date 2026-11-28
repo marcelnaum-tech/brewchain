@@ -318,7 +318,7 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ibuMin: 4, ibuMax: 12,
     ebcMin: 5, ebcMax: 22,
     abvMin: 4.8, abvMax: 7.0,
-    description: 'Dickflüssiges, cremig-fruchtiges Pastry-/Smoothie-Sauerbier mit Weizen, Hafer, Laktose, Meersalz und massiven Fruchtpüree-Gaben (z. B. Omnipollo Bianca Stil).'
+    description: 'Dickflüssiges, cremig-fruchtiges Pastry-/Smoothie-Sauerbier mit Weizen, Hafer, Laktose, Meersalz und reichlich Fruchtpüree.'
   },
   {
     id: '20C',
@@ -330,7 +330,7 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ibuMin: 35, ibuMax: 85,
     ebcMin: 60, ebcMax: 120,
     abvMin: 8.5, abvMax: 13.0,
-    description: 'Tiefschwarzes, ölig-vollmundiges Starkbier voller Schokolade, Espresso, Karamell und Dessert-Noten (z. B. Lervig 3 Bean Stout, Omnipollo Noa).'
+    description: 'Tiefschwarzes, ölig-vollmundiges Starkbier voller Schokolade, Espresso, Karamell und Dessert-Noten (z. B. 3-Bean-Tonka- & Pecan-Mud-Cake-Stout).'
   },
   {
     id: '5C',
@@ -378,7 +378,7 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ibuMin: 15, ibuMax: 30,
     ebcMin: 12, ebcMax: 50,
     abvMin: 6.5, abvMax: 9.0,
-    description: 'Kräftiges Weizen-Starkbier (z. B. Aventinus Stil) mit reifer Banane, Gewürznelke und dunkler Malzfülle.'
+    description: 'Kräftiges dunkles Weizen-Starkbier mit reifer Banane, Gewürznelke und dunkler Malzfülle.'
   },
   {
     id: '15A',
@@ -402,7 +402,7 @@ export const BJCP_STYLES: BjcpStyle[] = [
     ibuMin: 20, ibuMax: 35,
     ebcMin: 24, ebcMax: 75,
     abvMin: 8.0, abvMax: 12.0,
-    description: 'Komplexes Trappisten-Quadrupel (z. B. Westvleteren 12 Stil) mit dunklem Kandissirup, Trockenfrucht und feiner Würze.'
+    description: 'Komplexes belgisches Abtei-Quadrupel mit dunklem Kandissirup, Trockenfrucht und feiner Würze.'
   }
 ];
 
@@ -465,8 +465,8 @@ export const STARTER_RECIPES: Recipe[] = [
     name: 'Münchner Helles G30',
     styleId: '4A',
     styleName: 'Münchner Helles',
-    author: 'Brewchain Starter (MMuM-inspiriert)',
-    source: 'Integrierte G30-Bibliothek',
+    author: 'Brewchain Starter',
+    source: 'Integrierte Bibliothek',
     batchSizeL: 23,
     boilTimeMin: 70,
     efficiencyPercent: 72,
@@ -502,11 +502,11 @@ export const STARTER_RECIPES: Recipe[] = [
   },
   {
     id: 'rec-punk-apa-g30',
-    name: 'Craft Punk IPA (DIY-Dog Stil)',
+    name: 'Modern Craft West Coast IPA',
     styleId: '21A',
     styleName: 'American IPA (West Coast)',
-    author: 'DIY Dog Inspiriert (G30 Edition)',
-    source: 'BrewDog DIY Dog Konzept',
+    author: 'Brewchain Starter',
+    source: 'Integrierte Bibliothek',
     batchSizeL: 21,
     boilTimeMin: 60,
     efficiencyPercent: 72,

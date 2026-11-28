@@ -23,10 +23,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Brewchain – Grainfather G30 Brau-App',
+        name: 'Brewchain – Hobbybrau-App',
         short_name: 'Brewchain',
         description:
-          'Offline-fähige Brau-App für den Grainfather G30: Rezept-Rechner, Brautag-Assistent, Gärtracking, Wasserchemie & Lager.',
+          'Unabhängige, offline-fähige Hobbybrau-App (kompatibel mit Grainfather G30 & Speidel Braumeister 10L): Rezept-Rechner, Brautag-Assistent, Gärtracking, Wasserchemie & Lager.',
         start_url: './',
         scope: './',
         theme_color: '#09090b',

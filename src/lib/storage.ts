@@ -106,7 +106,7 @@ export function createDefaultState(): AppState {
   };
 }
 
-const CATALOG_VERSION_KEY = 'brewchain_catalog_v6_merged';
+const CATALOG_VERSION_KEY = 'brewchain_catalog_v7_legal_clean';
 
 export function loadAppState(): AppState {
   const def = createDefaultState();
@@ -128,8 +128,22 @@ export function loadAppState(): AppState {
       savedWater.id === 'source-uebach-palenberg';
 
     let recipes = sanitized.recipes;
-    // One-time non-destructive merge of expanded Master Brewer & Craft library for existing users
+    // One-time non-destructive merge + trademark-safe title/metadata refresh for built-in recipes
     if (!localStorage.getItem(CATALOG_VERSION_KEY)) {
+      const builtInById = new Map(ALL_BUILT_IN_RECIPES.map((r) => [r.id, r]));
+      recipes = recipes.map((r) => {
+        const cleanBuiltIn = builtInById.get(r.id);
+        if (!cleanBuiltIn) return r;
+        return {
+          ...r,
+          name: cleanBuiltIn.name,
+          author: cleanBuiltIn.author,
+          source: cleanBuiltIn.source,
+          tags: cleanBuiltIn.tags,
+          description: cleanBuiltIn.description,
+          notes: cleanBuiltIn.notes,
+        };
+      });
       const existingIds = new Set(recipes.map((r) => r.id));
       const newOnes = ALL_BUILT_IN_RECIPES.filter((r) => !existingIds.has(r.id));
       recipes = [...recipes, ...newOnes];

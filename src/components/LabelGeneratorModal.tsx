@@ -389,6 +389,9 @@ export const LabelGeneratorModal: React.FC<LabelGeneratorModalProps> = ({
                 <em>„Hintergrundgrafiken drucken“</em> aktivieren. Normalpapier haftet mit etwas{' '}
                 <strong>Vollmilch auf der Rückseite</strong> bombenfest an Bierflaschen und löst sich beim Spülen rückstandsfrei!
               </p>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-zinc-500">
+                Hinweis: Etiketten sind ausschließlich für den privaten Hausgebrauch bestimmt (nicht zum Verkauf; geschützte Herkunftsbezeichnungen wie Kölsch, Münchner oder Dortmunder Bier gelten im Handel nur für berechtigte Brauereien).
+              </p>
             </div>
           </div>
 

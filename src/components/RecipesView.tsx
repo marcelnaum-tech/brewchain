@@ -92,7 +92,7 @@ function isSmoothieSour(r: Recipe): boolean {
     return false;
   }
   const text = `${r.name} ${r.styleName}`;
-  return /\b(smoothie\s*sour|pastry\s*sour|lassi\s*gose|omnipollo\s*bianca)\b/i.test(text);
+  return /\b(smoothie\s*sour|pastry\s*sour|lassi\s*gose)\b/i.test(text);
 }
 
 function isClassicSour(r: Recipe): boolean {
@@ -581,7 +581,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
                   Live-Datenbank: BrewDog DIY Dog Open-Source-Katalog (325+ Rezepte)
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  Direkt online nach NEIPA, Hazy, IPA, Stout oder Lager durchsuchen und per 1-Klick in Brewchain übernehmen.
+                  Direkt online nach NEIPA, Hazy, IPA, Stout oder Lager durchsuchen und per 1-Klick in Brewchain übernehmen. Erst beim Klick auf „Katalog jetzt laden“ wird eine Verbindung zu jsDelivr/unpkg aufgebaut.
                 </p>
               </div>
               <button

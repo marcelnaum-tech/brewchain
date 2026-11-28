@@ -1,6 +1,8 @@
-# Brewchain – Grainfather G30 Brau-App (PWA & Android APK)
+# Brewchain – Hobbybrau-App (PWA & Android APK)
 
-Dein kostenloser, 100 % offline-fähiger **Brewfather-Ersatz**, speziell abgestimmt auf den **Grainfather G30**.
+Deine kostenlose, 100 % offline-fähige **Hobbybrau-App**, kompatibel mit Anlagen wie dem **Grainfather G30** und dem **Speidel Braumeister 10L**.
+
+> **Hinweis / Marken-Disclaimer:** Brewchain ist ein unabhängiges, nicht-kommerzielles Hobbybrauer-Projekt. Es besteht keinerlei geschäftliche Verbindung zu oder Billigung durch Markeninhaber (wie Grainfather, Speidel, Brewfather o. ä.). Alle Markennamen dienen ausschließlich der Beschreibung der technischen Kompatibilität (§ 23 MarkenG).
 
 ## Funktionen
 - **Rezept- & Braurechner:** Live-Berechnung von Stammwürze (°Plato / SG), Restextrakt, ABV, Bittere (IBU nach Tinseth inkl. Vorderwürze & Whirlpool), Farbe (EBC nach Morey), Kalorien & BJCP-Stil-Zielbereichen.

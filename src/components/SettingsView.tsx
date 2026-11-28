@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, ExternalLink, Flame, RefreshCw, RotateCcw, Smartphone, Sparkles, Upload } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Flame, RefreshCw, RotateCcw, ShieldCheck, Smartphone, Sparkles, Upload } from 'lucide-react';
 import { AiProvider, AiSettings, AppState, EquipmentProfile } from '../types/brewing';
 import { DEFAULT_GRAINFATHER_G30, EQUIPMENT_PRESETS, SPEIDEL_BRAUMEISTER_10L } from '../data/defaults';
 import { downloadTextFile, getRememberApiKeyPref, setRememberApiKeyPref } from '../lib/storage';
@@ -472,6 +472,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </p>
             <p>
               <strong>Weg 2 (Echte Android APK via GitHub Actions):</strong> Repo auf GitHub pushen → unter dem Reiter <em>Actions → Build Android APK</em> die fertige <code>Brewchain.apk</code> herunterladen und auf dem Android-Handy installieren.
+            </p>
+          </div>
+
+          <div className="glass-card space-y-2 rounded-3xl p-5 text-[11px] leading-relaxed text-zinc-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
+              <ShieldCheck className="h-4 w-4 text-sky-400" />
+              Rechtliches, Datenschutz (DSGVO) &amp; Hobbybrauer-Hinweise
+            </div>
+            <p>
+              <strong className="text-zinc-300">Datenschutz:</strong> Brewchain speichert alle Rezepte, Sude, Wasserwerte und Lagerbestände ausschließlich lokal auf deinem Gerät (keine Cookies, kein Tracking, keine externen Google Fonts). Externe Anfragen erfolgen nur aktiv auf deinen Wunsch beim Nutzen deines eigenen KI-API-Keys (Google/OpenAI/Anthropic) oder beim Klick auf den Online-Rezeptkatalog (jsDelivr/unpkg). Bei Nutzung über GitHub Pages verarbeitet GitHub technische Zugriffslogs.
+            </p>
+            <p>
+              <strong className="text-zinc-300">Marken-Hinweis (§ 23 MarkenG):</strong> Brewchain ist eine unabhängige, nicht-kommerzielle Hobbybrauer-App. Es besteht keinerlei Verbindung zu oder Billigung durch Markeninhaber wie Grainfather, Speidel, Brewfather, Fermentis, Lallemand, Weyermann oder andere genannte Hersteller.
+            </p>
+            <p>
+              <strong className="text-zinc-300">Deutsches Biersteuerrecht (Zoll) &amp; Verantwortung:</strong> Haus- und Hobbybrauer in Deutschland dürfen bis zu <strong>200 Liter pro Kalenderjahr</strong> steuerfrei für den Eigenbedarf brauen – der Braubeginn ist vorab formlos beim zuständigen <strong>Hauptzollamt</strong> anzuzeigen. Selbstgebrautes Bier darf nicht verkauft werden. Alkohol verantwortungsvoll genießen (ab 16/18 Jahren).
             </p>
           </div>
         </div>
