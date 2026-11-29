@@ -1,6 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
   Download,
+  Droplets,
   Headphones,
   Mic,
   Send,
@@ -9,15 +13,18 @@ import {
   Square,
   Volume2,
   VolumeX,
+  Wrench,
   X,
 } from 'lucide-react';
 import { AppState, Recipe } from '../types/brewing';
 import {
   AiChatMessage,
-  callAiAssistant,
+  callAiAssistantWithHarness,
   callGeminiWithAudio,
   extractRecipeFromAiText,
 } from '../lib/aiClient';
+import { verifyRecipeAgainstHarness } from '../lib/aiHarness';
+import { ebcToHex } from '../lib/brewingMath';
 import {
   ActiveAudioRecorder,
   createGermanRecognizer,
@@ -36,23 +43,40 @@ interface AiAssistantViewProps {
   onGoToSettings: () => void;
 }
 
-const QUICK_PROMPTS = [
-  'Erstelle mir ein süffiges NEIPA für meinen Grainfather G30 (21 L) aus meinem Zutatenlager!',
-  'Analysiere meine aktuellen Gärwerte und sag mir, wann ich abfüllen oder eine Diacetylrast machen sollte.',
-  'Optimiere mein weiches Übach-Palenberg Wasser mit CaCl2 und Braugips für ein NEIPA im G30.',
-  'Gib mir 5 kurze Tipps, um beim Grainfather G30 meine Sudhausausbeute über 75 % zu heben.',
-];
+const TOOL_LABELS: Record<string, string> = {
+  simulate_recipe: 'Rezept-Simulator',
+  calculate_water_salts: 'Wasser-Salzrechner',
+  check_inventory: 'Lager-Check',
+  search_recipes: 'Rezeptbuch-Suche',
+};
 
 export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   state,
   onImportRecipe,
   onGoToSettings,
 }) => {
-  const [messages, setMessages] = useState<AiChatMessage[]>([
+  const eq = state.equipment;
+  const [focusedRecipeId, setFocusedRecipeId] = useState<string>('');
+  const focusedRecipe = useMemo(
+    () => state.recipes.find((r) => r.id === focusedRecipeId) ?? null,
+    [state.recipes, focusedRecipeId]
+  );
+
+  const quickPrompts = useMemo(() => {
+    const vol = eq.batchVolumeL;
+    const eqShort = eq.id === 'speidel-bm10' ? 'Speidel BM 10L' : eq.name;
+    return [
+      `Erstelle mir ein süffiges NEIPA (${vol} L) passend für meinen ${eqShort} aus meinem Zutatenlager – prüfe Kessel-Limit & Brausalze!`,
+      'Analysiere meinen aktuellen Gärverlauf und sag mir, wann ich abfüllen oder eine Diacetylrast starten sollte.',
+      `Berechne die exakten Brausalze für mein Leitungswasser für ein knackiges West Coast IPA (${vol} L).`,
+      `Prüfe mein Zutatenlager und schlag ein Bier vor, das ich sofort ohne Einkauf im ${eqShort} brauen kann.`,
+    ];
+  }, [eq.batchVolumeL, eq.id, eq.name]);
+
+  const [messages, setMessages] = useState<AiChatMessage[]>(() => [
     {
       role: 'assistant',
-      content:
-        'Hallo Braumeister! Ich kenne dein Grainfather-G30-Profil, dein weiches Wasser aus Übach-Palenberg, dein Zutatenlager und deine laufenden Sude. Tippe auf das Mikrofon, sprich deine Frage und tippe zum Absenden – Gemini versteht dich direkt per Audio!',
+      content: `Hallo Braumeister! Ich bin direkt mit deiner Rechen-Engine verbunden und kenne deine Anlage (${eq.name}, max. ${eq.maxGrainBillKg} kg Malz / ${eq.batchVolumeL} L), dein Wasser (${state.sourceWater.name}), dein Zutatenlager und deine Gärkurven. Jedes neue Rezept rechne ich live nach und prüfe es auf Überkoch- & BJCP-Limits!`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -152,12 +176,25 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     setLoading(true);
 
     try {
-      const reply = await callAiAssistant(state.aiSettings, nextHistory, state);
-      const updated = [...nextHistory, { role: 'assistant' as const, content: reply }];
+      const result = await callAiAssistantWithHarness(state.aiSettings, nextHistory, state, {
+        focusedRecipe,
+        enableTools: true,
+        enableAutoRepair: true,
+      });
+      const updated: AiChatMessage[] = [
+        ...nextHistory,
+        {
+          role: 'assistant',
+          content: result.reply,
+          toolsUsed: result.toolsUsed,
+          autoRepaired: result.autoRepaired,
+          verification: result.verification,
+        },
+      ];
       setMessages(updated);
 
       if ((autoSpeak || fromVoice || handsFreeRef.current) && ttsSupported) {
-        handleSpeakMessage(reply, updated.length - 1, handsFreeRef.current);
+        handleSpeakMessage(result.reply, updated.length - 1, handsFreeRef.current);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Anfrage fehlgeschlagen.');
@@ -173,7 +210,6 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       return;
     }
 
-    // If currently recording, tapping mic finishes & sends the recording!
     if (recording) {
       if (micRecorderRef.current) {
         micRecorderRef.current.stop();
@@ -194,7 +230,6 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     setError(null);
     setSavedNotice(null);
 
-    // PREFERRED PATH: Direct Multimodal Gemini Audio (works in EVERY browser, Webview & Android APK!)
     if (useNativeGeminiAudio) {
       setRecording(true);
       const active = await startMicRecording({
@@ -215,25 +250,31 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           setAudioLevel(0);
           setLoading(true);
           const priorHistory = [...messagesRef.current];
-          // Show temporary voice bubble while Gemini listens
           setMessages([...priorHistory, { role: 'user', content: '🎙️ Sprachnachricht wird ausgewertet...' }]);
 
           try {
-            const { transcript, reply } = await callGeminiWithAudio(
+            const result = await callGeminiWithAudio(
               state.aiSettings,
               priorHistory,
               state,
               audio.base64,
-              audio.mimeType
+              audio.mimeType,
+              focusedRecipe
             );
             const updated: AiChatMessage[] = [
               ...priorHistory,
-              { role: 'user', content: `🎙️ ${transcript}` },
-              { role: 'assistant', content: reply },
+              { role: 'user', content: `🎙️ ${result.transcript}` },
+              {
+                role: 'assistant',
+                content: result.reply,
+                toolsUsed: result.toolsUsed,
+                autoRepaired: result.autoRepaired,
+                verification: result.verification,
+              },
             ];
             setMessages(updated);
             if ((autoSpeak || handsFreeRef.current) && ttsSupported) {
-              handleSpeakMessage(reply, updated.length - 1, handsFreeRef.current);
+              handleSpeakMessage(result.reply, updated.length - 1, handsFreeRef.current);
             }
           } catch (err) {
             setMessages(priorHistory);
@@ -253,7 +294,6 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       return;
     }
 
-    // FALLBACK PATH (for OpenAI / Claude / Ollama): Browser Web Speech API
     if (!isSpeechRecognitionSupported()) {
       setError('Direktes Sprechen ohne Chrome-Sprachdienst funktioniert am besten mit Google Gemini (native Audio-Unterstützung).');
       return;
@@ -310,7 +350,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   };
 
   return (
-    <div className="flex h-[calc(100vh-10.5rem)] flex-col space-y-3.5 lg:h-[calc(100vh-4.5rem)]">
+    <div className="flex h-[calc(100vh-10.5rem)] flex-col space-y-3 lg:h-[calc(100vh-4.5rem)]">
       {/* Header + Voice Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
@@ -320,7 +360,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           </h1>
           <p className="text-xs text-zinc-400">
             Modell: <strong className="text-amber-300">{state.aiSettings.model}</strong> ·{' '}
-            {useNativeGeminiAudio ? 'Gemini Direkt-Audio aktiv' : 'Spracheingabe & Vorlesen aktiv'}
+            <span>{eq.name}</span> ·{' '}
+            <span className="text-emerald-300">Brau-Tools &amp; Live-Verifikation aktiv</span>
           </p>
         </div>
 
@@ -367,7 +408,37 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         </div>
       </div>
 
-      {/* Live Audio Recording / Speaking Banner with Sound Level Bars */}
+      {/* Optional Reference Recipe Context Bar */}
+      <div className="glass-card flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-300">
+          <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+          Kontext-Rezept:
+        </span>
+        <select
+          value={focusedRecipeId}
+          onChange={(e) => setFocusedRecipeId(e.target.value)}
+          className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-zinc-950/80 px-2.5 py-1.5 text-xs text-zinc-100"
+        >
+          <option value="">— Kein bestimmtes Rezept (frei brauen / neu entwerfen) —</option>
+          {state.recipes.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.favorite ? '★ ' : ''}
+              {r.name} ({r.batchSizeL} L)
+            </option>
+          ))}
+        </select>
+        {focusedRecipe && (
+          <button
+            type="button"
+            onClick={() => setFocusedRecipeId('')}
+            className="rounded-lg bg-white/[0.06] px-2 py-1 text-[10px] text-zinc-400 hover:text-white"
+          >
+            Lösen
+          </button>
+        )}
+      </div>
+
+      {/* Live Audio Recording / Speaking Banner */}
       {(recording || speakingIdx !== null || handsFreeMode) && (
         <div
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs ${
@@ -452,9 +523,9 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         </div>
       )}
 
-      {/* Quick Prompts */}
+      {/* Dynamic Equipment-Aware Quick Prompts */}
       <div className="flex flex-wrap gap-1.5">
-        {QUICK_PROMPTS.map((q, i) => (
+        {quickPrompts.map((q, i) => (
           <button
             key={i}
             onClick={() => sendMessage(q, false)}
@@ -470,14 +541,47 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       <div className="glass-card flex-1 space-y-3 overflow-y-auto rounded-3xl p-4">
         {messages.map((m, idx) => {
           const parsedRecipe = m.role === 'assistant' ? extractRecipeFromAiText(m.content) : null;
+          const report =
+            m.verification ?? (parsedRecipe ? verifyRecipeAgainstHarness(parsedRecipe, state) : undefined);
           const isSpeakingThis = speakingIdx === idx;
+          const saltParts = report
+            ? [
+                report.waterAdditions.caso4Grams > 0 ? `${report.waterAdditions.caso4Grams} g Braugips` : '',
+                report.waterAdditions.cacl2Grams > 0 ? `${report.waterAdditions.cacl2Grams} g CaCl₂` : '',
+                report.waterAdditions.mgso4Grams > 0 ? `${report.waterAdditions.mgso4Grams} g Bittersalz` : '',
+                report.waterAdditions.nahco3Grams > 0 ? `${report.waterAdditions.nahco3Grams} g Natron` : '',
+                report.waterAdditions.lacticAcid80Ml > 0 ? `${report.waterAdditions.lacticAcid80Ml} ml Milchsäure 80%` : '',
+              ].filter(Boolean)
+            : [];
+
           return (
             <div
               key={idx}
               className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
             >
+              {/* Harness Tool & Auto-Repair Pills */}
+              {m.role === 'assistant' && ((m.toolsUsed && m.toolsUsed.length > 0) || m.autoRepaired) && (
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                  {m.toolsUsed?.map((t) => (
+                    <span
+                      key={t}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-300"
+                    >
+                      <Wrench className="h-2.5 w-2.5" />
+                      {TOOL_LABELS[t] || t}
+                    </span>
+                  ))}
+                  {m.autoRepaired && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <CheckCircle2 className="h-2.5 w-2.5" />
+                      Auto-korrigiert auf Anlagen-/BJCP-Limits
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div
-                className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                   m.role === 'user'
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500 font-semibold text-zinc-950 shadow-md shadow-amber-500/20'
                     : 'glass-inset text-zinc-200'
@@ -508,24 +612,113 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                   </div>
                 )}
               </div>
-              {parsedRecipe && (
-                <button
-                  onClick={() => {
-                    onImportRecipe(parsedRecipe);
-                    setSavedNotice(`Rezept „${parsedRecipe.name}“ wurde in deine Rezepte übernommen!`);
-                  }}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Rezept „{parsedRecipe.name}“ per 1-Klick übernehmen
-                </button>
+
+              {/* Deterministic Verified Recipe Preview Card */}
+              {parsedRecipe && report && (
+                <div className="glass-card relative mt-2 w-full max-w-xl overflow-hidden rounded-2xl border border-amber-400/25 p-4 text-xs">
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
+                    style={{ background: `linear-gradient(90deg, ${ebcToHex(report.metrics.ebc)}, transparent 85%)` }}
+                  />
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-extrabold text-white">{parsedRecipe.name}</div>
+                      <div className="text-[11px] text-zinc-400">
+                        {report.bjcpName} · {parsedRecipe.batchSizeL} L · {eq.name}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        report.passed
+                          ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
+                          : 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/35'
+                      }`}
+                    >
+                      {report.passed ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" /> Kessel- &amp; Rechen-Check OK
+                        </>
+                      ) : (
+                        <>
+                          <AlertTriangle className="h-3 w-3" /> Hinweis prüfen
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Real brewingMath.ts KPIs */}
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">OG</div>
+                      <div className="metric-num font-bold text-zinc-100">{report.metrics.ogPlato.toFixed(1)}°P</div>
+                    </div>
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">FG</div>
+                      <div className="metric-num font-bold text-zinc-300">{report.metrics.fgPlato.toFixed(1)}°P</div>
+                    </div>
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">ABV</div>
+                      <div className="metric-num font-bold text-amber-300">{report.metrics.abv.toFixed(1)}%</div>
+                    </div>
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">IBU</div>
+                      <div className="metric-num font-bold text-emerald-300">{Math.round(report.metrics.ibu)}</div>
+                    </div>
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">EBC</div>
+                      <div className="metric-num font-bold text-orange-300">{Math.round(report.metrics.ebc)}</div>
+                    </div>
+                    <div className="glass-inset rounded-xl py-1.5">
+                      <div className="text-[9px] text-zinc-500">Schüttung</div>
+                      <div className="metric-num font-bold text-sky-300">{report.volumes.grainKg.toFixed(2)} kg</div>
+                    </div>
+                  </div>
+
+                  {/* Water Chemistry Summary for user's local water */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sky-500/8 px-3 py-2 text-[11px] text-sky-200 ring-1 ring-sky-400/20">
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <Droplets className="h-3.5 w-3.5 text-sky-400" />
+                      {report.waterTarget.name} ({report.volumes.totalWaterL.toFixed(1)} L, pH ~{report.waterChemistry.estimatedMashPh.toFixed(2)}):
+                    </span>
+                    <span className="text-zinc-300">
+                      {saltParts.length > 0 ? saltParts.join(' · ') : 'Quellwasser passt direkt'}
+                    </span>
+                  </div>
+
+                  {/* Issues / Warnings if any */}
+                  {(report.hardIssues.length > 0 || report.softWarnings.length > 0) && (
+                    <div className="mt-2 space-y-1 text-[11px]">
+                      {report.hardIssues.map((issue, i) => (
+                        <div key={`h-${i}`} className="rounded-lg bg-red-500/12 px-2.5 py-1 text-red-300">
+                          ⚠ {issue}
+                        </div>
+                      ))}
+                      {report.softWarnings.map((warn, i) => (
+                        <div key={`s-${i}`} className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-amber-200">
+                          ℹ {warn}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    onClick={() => {
+                      onImportRecipe(parsedRecipe);
+                      setSavedNotice(`Geprüftes Rezept „${parsedRecipe.name}“ wurde in deine Rezepte übernommen!`);
+                    }}
+                    className="btn-primary mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Geprüftes Rezept „{parsedRecipe.name}“ übernehmen
+                  </button>
+                </div>
               )}
             </div>
           );
         })}
         {loading && (
           <div className="flex items-center gap-2 text-xs text-amber-300 animate-pulse">
-            <Sparkles className="h-3.5 w-3.5" /> KI-Braumeister hört zu &amp; antwortet...
+            <Sparkles className="h-3.5 w-3.5" /> KI-Braumeister rechnet mit deinen Brau-Tools &amp; prüft Kessel-Limits...
           </div>
         )}
         <div ref={chatEndRef} />

@@ -1,9 +1,34 @@
 import { AiSettings, AppState, Recipe } from '../types/brewing';
 import { safeJsonParse, sanitizeOllamaUrl, sanitizeRecipe } from './security';
+import {
+  BREW_TOOL_DECLARATIONS,
+  buildAutoRepairPrompt,
+  buildBraumeisterSystemPrompt,
+  executeBrewTool,
+  RecipeVerificationReport,
+  trimChatHistory,
+  verifyRecipeAgainstHarness,
+} from './aiHarness';
 
 export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  toolsUsed?: string[];
+  autoRepaired?: boolean;
+  verification?: RecipeVerificationReport;
+}
+
+export interface AiAssistantResult {
+  reply: string;
+  toolsUsed: string[];
+  autoRepaired: boolean;
+  verification?: RecipeVerificationReport;
+}
+
+export interface AiCallOptions {
+  focusedRecipe?: Recipe | null;
+  enableTools?: boolean;
+  enableAutoRepair?: boolean;
 }
 
 function validateModelId(raw: string, fallback: string): string {
@@ -14,100 +39,209 @@ function validateModelId(raw: string, fallback: string): string {
   return trimmed;
 }
 
-const SYSTEM_PROMPT = `Du bist der integrierte KI-Braumeister in der App "Brewchain" für einen Hobbybrauer mit einem Grainfather G30 (30 L Kessel, max. 9 kg Schüttung, 3,5 L Totraum unter dem Malzrohr, typisch 20-23 L Ausschlagwürze).
-Antworte präzise, praxisnah und auf Deutsch. Verwende metrische Einheiten (°Plato, IBU, EBC, Liter, kg, g, °C).
+// ============================================================================
+// Low-level Provider Dispatchers (with Gemini & OpenAI Tool-Calling Loops)
+// ============================================================================
 
-Wenn der Nutzer ein neues oder angepasstes Bierrezept anfragt, gib zusätzlich zu deiner Erklärung am Ende ein gültiges JSON-Rezept im Codeblock \`\`\`json ... \`\`\` im folgenden Format zurück, damit die App es per 1-Klick importieren kann:
-{
-  "name": "Rezeptname",
-  "styleId": "4A",
-  "styleName": "Bierstil",
-  "author": "KI-Braumeister",
-  "batchSizeL": 23,
-  "boilTimeMin": 60,
-  "efficiencyPercent": 72,
-  "fermentationTempC": 19,
-  "carbonationGL": 5.0,
-  "description": "Kurzbeschreibung",
-  "notes": "G30 Brautipps",
-  "fermentables": [{ "id": "f1", "name": "Pilsner Malz", "amountKg": 4.5, "ebc": 3.5, "yieldPercent": 81, "type": "Basismalz" }],
-  "hops": [{ "id": "h1", "name": "Hallertauer Mittelfrüh", "amountGrams": 30, "alphaAcid": 4.5, "timeMinutes": 60, "use": "Kochen", "form": "Pellet" }],
-  "yeasts": [{ "id": "y1", "name": "SafAle US-05", "lab": "Fermentis", "attenuation": 81, "amount": "1 Päckchen", "tempMinC": 18, "tempMaxC": 22, "type": "Obergärig" }],
-  "mashSteps": [{ "id": "m1", "name": "Kombirast", "tempC": 66, "durationMin": 60 }],
-  "miscs": []
-}`;
+async function runGeminiTurn(
+  apiKey: string,
+  model: string,
+  systemText: string,
+  contents: Array<{ role: string; parts: Record<string, unknown>[] }>,
+  state: AppState,
+  enableTools: boolean
+): Promise<{ reply: string; toolsUsed: string[] }> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const toolsUsed: string[] = [];
+  const workingContents = [...contents];
 
-export function buildContextSummary(state: AppState): string {
-  const inv = state.inventory
-    .map((i) => `${i.name}: ${i.amount} ${i.unit}`)
-    .join(', ');
-  const activeBatches = state.batches
-    .filter((b) => b.status === 'Gärung' || b.status === 'Brautag')
-    .map((b) => {
-      const last = b.readings[b.readings.length - 1];
-      return `${b.name} (${b.status}, OG ${b.measuredOGPlato ?? '?'}°P, aktuell ${last ? `${last.gravityPlato}°P @ ${last.tempC}°C` : 'keine Messwerte'})`;
-    })
-    .join(' | ');
-  const w = state.sourceWater;
-  return `AKTUELLER KONTEXT:
-- Anlage: ${state.equipment.name}, Ausschlagwürze ${state.equipment.batchVolumeL} L, SHA ${state.equipment.brewhouseEfficiency}%, Verdampfung ${state.equipment.boilOffRateLPerHour} L/h.
-- Leitungswasser: Ca ${w.ca}, Mg ${w.mg}, Na ${w.na}, Cl ${w.cl}, SO4 ${w.so4}, HCO3 ${w.hco3} mg/L.
-- Lagerbestand: ${inv || 'leer'}
-- Aktive Sude: ${activeBatches || 'keine'}`;
-}
+  // Gemma models generally do not support Gemini functionDeclarations
+  let useTools = enableTools && !model.toLowerCase().startsWith('gemma-');
+  const maxToolRounds = 4;
 
-export async function callAiAssistant(
-  settings: AiSettings,
-  history: AiChatMessage[],
-  state: AppState
-): Promise<string> {
-  const context = buildContextSummary(state);
-  const fullSystem = `${SYSTEM_PROMPT}\n\n${context}`;
+  for (let round = 0; round <= maxToolRounds; round++) {
+    const body: Record<string, unknown> = {
+      system_instruction: { parts: [{ text: systemText }] },
+      contents: workingContents,
+    };
+    if (useTools && round < maxToolRounds) {
+      body.tools = [{ functionDeclarations: BREW_TOOL_DECLARATIONS }];
+    }
 
-  if (settings.provider === 'gemini') {
-    const key = settings.apiKey.trim();
-    if (!key) throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
-    const model = validateModelId(settings.model, 'gemini-3.8-flash');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const res = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': key,
+        'x-goog-api-key': apiKey,
       },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: fullSystem }] },
-        contents: history.map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        })),
-      }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(formatGeminiError(data.error?.message || `Gemini API Fehler (${res.status})`, model));
-    return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Keine Antwort erhalten.';
+
+    // Graceful fallback if a specific Gemini/experimental model rejects tool declarations
+    if (
+      !res.ok &&
+      useTools &&
+      res.status === 400 &&
+      /tool|function|declaration/i.test(String(data.error?.message || ''))
+    ) {
+      useTools = false;
+      continue;
+    }
+
+    if (!res.ok) {
+      throw new Error(
+        formatGeminiError(data.error?.message || `Gemini API Fehler (${res.status})`, model)
+      );
+    }
+
+    const candidateContent = data.candidates?.[0]?.content;
+    const parts: Record<string, unknown>[] = Array.isArray(candidateContent?.parts)
+      ? candidateContent.parts
+      : [];
+
+    const functionCalls = parts
+      .map((p) => p.functionCall as { name?: string; args?: Record<string, unknown> } | undefined)
+      .filter((fc): fc is { name: string; args?: Record<string, unknown> } => Boolean(fc?.name));
+
+    if (functionCalls.length > 0 && useTools && round < maxToolRounds) {
+      // Preserve exact model content (including thought signatures if present)
+      workingContents.push({ role: 'model', parts });
+
+      const responseParts: Record<string, unknown>[] = functionCalls.map((fc) => {
+        if (!toolsUsed.includes(fc.name)) toolsUsed.push(fc.name);
+        const result = executeBrewTool(fc.name, fc.args || {}, state);
+        return {
+          functionResponse: {
+            name: fc.name,
+            response: result,
+          },
+        };
+      });
+
+      workingContents.push({ role: 'user', parts: responseParts });
+      continue;
+    }
+
+    const textReply = parts
+      .map((p) => (typeof p.text === 'string' ? p.text : ''))
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+
+    return {
+      reply: textReply || 'Keine Antwort erhalten.',
+      toolsUsed,
+    };
   }
 
-  if (settings.provider === 'openai') {
-    if (!settings.apiKey.trim()) throw new Error('Bitte hinterlege zuerst deinen OpenAI API-Key.');
-    const model = validateModelId(settings.model, 'gpt-4o-mini');
+  return { reply: 'Keine Antwort erhalten.', toolsUsed };
+}
+
+async function runOpenAiTurn(
+  apiKey: string,
+  model: string,
+  systemText: string,
+  history: AiChatMessage[],
+  state: AppState,
+  enableTools: boolean
+): Promise<{ reply: string; toolsUsed: string[] }> {
+  const toolsUsed: string[] = [];
+  const messages: Record<string, unknown>[] = [
+    { role: 'system', content: systemText },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+  ];
+
+  const openAiTools = BREW_TOOL_DECLARATIONS.map((t) => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+    },
+  }));
+
+  const maxToolRounds = 4;
+  for (let round = 0; round <= maxToolRounds; round++) {
+    const body: Record<string, unknown> = { model, messages };
+    if (enableTools && round < maxToolRounds) {
+      body.tools = openAiTools;
+      body.tool_choice = 'auto';
+    }
+
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${settings.apiKey.trim()}`,
+        Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: fullSystem },
-          ...history.map((m) => ({ role: m.role, content: m.content })),
-        ],
-      }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message || `OpenAI Fehler (${res.status})`);
-    return data.choices?.[0]?.message?.content || 'Keine Antwort erhalten.';
+
+    const msg = data.choices?.[0]?.message;
+    const toolCalls: Array<{
+      id: string;
+      function?: { name?: string; arguments?: string };
+    }> = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
+
+    if (toolCalls.length > 0 && enableTools && round < maxToolRounds) {
+      messages.push(msg);
+      for (const tc of toolCalls) {
+        const fnName = tc.function?.name || '';
+        if (!fnName) continue;
+        if (!toolsUsed.includes(fnName)) toolsUsed.push(fnName);
+        let parsedArgs: Record<string, unknown> = {};
+        try {
+          parsedArgs = safeJsonParse<Record<string, unknown>>(tc.function?.arguments || '{}');
+        } catch {
+          parsedArgs = {};
+        }
+        const result = executeBrewTool(fnName, parsedArgs, state);
+        messages.push({
+          role: 'tool',
+          tool_call_id: tc.id,
+          content: JSON.stringify(result),
+        });
+      }
+      continue;
+    }
+
+    return {
+      reply: String(msg?.content || 'Keine Antwort erhalten.'),
+      toolsUsed,
+    };
+  }
+
+  return { reply: 'Keine Antwort erhalten.', toolsUsed };
+}
+
+async function dispatchRawTurn(
+  settings: AiSettings,
+  trimmedHistory: AiChatMessage[],
+  systemText: string,
+  state: AppState,
+  enableTools: boolean
+): Promise<{ reply: string; toolsUsed: string[] }> {
+  if (settings.provider === 'gemini') {
+    const key = settings.apiKey.trim();
+    if (!key) {
+      throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
+    }
+    const model = validateModelId(settings.model, 'gemini-3.8-flash');
+    const contents = trimmedHistory.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+    return runGeminiTurn(key, model, systemText, contents, state, enableTools);
+  }
+
+  if (settings.provider === 'openai') {
+    const key = settings.apiKey.trim();
+    if (!key) throw new Error('Bitte hinterlege zuerst deinen OpenAI API-Key.');
+    const model = validateModelId(settings.model, 'gpt-4o-mini');
+    return runOpenAiTurn(key, model, systemText, trimmedHistory, state, enableTools);
   }
 
   if (settings.provider === 'anthropic') {
@@ -124,13 +258,16 @@ export async function callAiAssistant(
       body: JSON.stringify({
         model,
         max_tokens: 2048,
-        system: fullSystem,
-        messages: history.map((m) => ({ role: m.role, content: m.content })),
+        system: systemText,
+        messages: trimmedHistory.map((m) => ({ role: m.role, content: m.content })),
       }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message || `Claude Fehler (${res.status})`);
-    return data.content?.[0]?.text || 'Keine Antwort erhalten.';
+    return {
+      reply: data.content?.[0]?.text || 'Keine Antwort erhalten.',
+      toolsUsed: [],
+    };
   }
 
   // Local Ollama (restricted to localhost / private LAN)
@@ -143,14 +280,104 @@ export async function callAiAssistant(
       model,
       stream: false,
       messages: [
-        { role: 'system', content: fullSystem },
-        ...history.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'system', content: systemText },
+        ...trimmedHistory.map((m) => ({ role: m.role, content: m.content })),
       ],
     }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `Ollama Fehler (${res.status})`);
-  return data.message?.content || 'Keine Antwort erhalten.';
+  return {
+    reply: data.message?.content || 'Keine Antwort erhalten.',
+    toolsUsed: [],
+  };
+}
+
+// ============================================================================
+// Public AI Assistant Entry Points (with Full Harness + Deterministic Auto-Repair)
+// ============================================================================
+
+/**
+ * Full Braumeister AI call:
+ * (A) Dynamic equipment/inventory/fermentation harness
+ * (B) Deterministic brewingMath.ts verification + 1-step automatic self-repair if limits violated
+ * (C) Local browser Tool-Calling (simulate_recipe, calculate_water_salts, check_inventory, search_recipes)
+ * (D) Sliding-window chat history hygiene
+ */
+export async function callAiAssistantWithHarness(
+  settings: AiSettings,
+  history: AiChatMessage[],
+  state: AppState,
+  options: AiCallOptions = {}
+): Promise<AiAssistantResult> {
+  const enableTools = options.enableTools ?? true;
+  const enableAutoRepair = options.enableAutoRepair ?? true;
+
+  const systemText = buildBraumeisterSystemPrompt(state, options.focusedRecipe);
+  const trimmedHistory = trimChatHistory(history, 12);
+
+  const first = await dispatchRawTurn(settings, trimmedHistory, systemText, state, enableTools);
+  let reply = first.reply;
+  const toolsUsed = [...first.toolsUsed];
+  let autoRepaired = false;
+
+  const extracted = extractRecipeFromAiText(reply);
+  let verification = extracted ? verifyRecipeAgainstHarness(extracted, state) : undefined;
+
+  // Deterministic 1-step self-correction loop if the generated recipe breaks kettle/grain limits or major BJCP bounds
+  if (enableAutoRepair && verification && !verification.passed) {
+    try {
+      const repairHistory: AiChatMessage[] = [
+        ...trimmedHistory,
+        { role: 'assistant', content: reply },
+        { role: 'user', content: buildAutoRepairPrompt(verification) },
+      ];
+      const repairedTurn = await dispatchRawTurn(
+        settings,
+        repairHistory,
+        systemText,
+        state,
+        enableTools
+      );
+      for (const t of repairedTurn.toolsUsed) {
+        if (!toolsUsed.includes(t)) toolsUsed.push(t);
+      }
+      const repairedRecipe = extractRecipeFromAiText(repairedTurn.reply);
+      if (repairedRecipe) {
+        reply = repairedTurn.reply;
+        verification = verifyRecipeAgainstHarness(repairedRecipe, state);
+        autoRepaired = true;
+      }
+    } catch {
+      // Keep original reply + verification warnings if repair turn fails
+    }
+  }
+
+  return {
+    reply,
+    toolsUsed,
+    autoRepaired,
+    verification,
+  };
+}
+
+/**
+ * Simple text wrapper kept backwards-compatible for connection testing in SettingsView.
+ */
+export async function callAiAssistant(
+  settings: AiSettings,
+  history: AiChatMessage[],
+  state: AppState
+): Promise<string> {
+  const result = await callAiAssistantWithHarness(settings, history, state, {
+    enableTools: false,
+    enableAutoRepair: false,
+  });
+  return result.reply;
+}
+
+export interface GeminiAudioResult extends AiAssistantResult {
+  transcript: string;
 }
 
 export async function callGeminiWithAudio(
@@ -158,68 +385,87 @@ export async function callGeminiWithAudio(
   history: AiChatMessage[],
   state: AppState,
   audioBase64: string,
-  mimeType: string
-): Promise<{ transcript: string; reply: string }> {
+  mimeType: string,
+  focusedRecipe?: Recipe | null
+): Promise<GeminiAudioResult> {
   const key = settings.apiKey.trim();
   if (!key) {
     throw new Error('Bitte hinterlege zuerst deinen Google Gemini API-Key in den Einstellungen.');
   }
   const model = validateModelId(settings.model, 'gemini-3.8-flash');
-  const context = buildContextSummary(state);
-  const voiceInstruction = `${SYSTEM_PROMPT}
-
-${context}
+  const baseSystem = buildBraumeisterSystemPrompt(state, focusedRecipe);
+  const voiceInstruction = `${baseSystem}
 
 WICHTIG FÜR SPRACHNACHRICHTEN:
 Der Nutzer hat eine Sprachnachricht auf Deutsch aufgenommen.
-Gib deine Antwort exakt in diesem Format zurück:
+Du darfst bei Bedarf zuerst deine Brau-Werkzeuge (z. B. simulate_recipe, calculate_water_salts, check_inventory) aufrufen.
+Gib deine finale Antwort exakt in diesem Format zurück:
 TRANSKRIPT: <kurze wortgetreue Abschrift dessen, was der Nutzer gesagt hat>
 ANTWORT: <deine hilfreiche, klare und gut vorlesbare Antwort auf Deutsch; falls ein Rezept gewünscht wurde, füge am Ende wie gewohnt den \`\`\`json ... \`\`\` Block an>`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-  const priorContents = history.map((m) => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': key,
-    },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: voiceInstruction }] },
-      contents: [
-        ...priorContents,
+  const trimmedHistory = trimChatHistory(history, 10);
+  const contents: Array<{ role: string; parts: Record<string, unknown>[] }> = [
+    ...trimmedHistory.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    })),
+    {
+      role: 'user',
+      parts: [
+        { inline_data: { mime_type: mimeType, data: audioBase64 } },
         {
-          role: 'user',
-          parts: [
-            { inline_data: { mime_type: mimeType, data: audioBase64 } },
-            { text: 'Bitte höre dir meine deutsche Sprachnachricht an, transkribiere sie kurz und antworte direkt als KI-Braumeister.' },
-          ],
+          text: 'Bitte höre dir meine deutsche Sprachnachricht an, transkribiere sie kurz und antworte direkt als KI-Braumeister.',
         },
       ],
-    }),
-  });
+    },
+  ];
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(formatGeminiError(data.error?.message || `Gemini Audio Fehler (${res.status})`, model));
-  }
+  const turn = await runGeminiTurn(key, model, voiceInstruction, contents, state, true);
+  const toolsUsed = [...turn.toolsUsed];
+  const rawText = turn.reply;
 
-  const rawText: string = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  let transcript = '🎙️ Sprachnachricht';
+  let reply = rawText.trim() || 'Keine Antwort erhalten.';
+
   const match = rawText.match(/TRANSKRIPT:\s*([\s\S]*?)\nANTWORT:\s*([\s\S]*)/i);
   if (match) {
-    return {
-      transcript: match[1].trim(),
-      reply: match[2].trim(),
-    };
+    transcript = match[1].trim();
+    reply = match[2].trim();
   }
+
+  let autoRepaired = false;
+  const extracted = extractRecipeFromAiText(reply);
+  let verification = extracted ? verifyRecipeAgainstHarness(extracted, state) : undefined;
+
+  if (verification && !verification.passed) {
+    try {
+      const repairHistory: AiChatMessage[] = [
+        ...trimmedHistory,
+        { role: 'user', content: transcript },
+        { role: 'assistant', content: reply },
+        { role: 'user', content: buildAutoRepairPrompt(verification) },
+      ];
+      const repairedTurn = await dispatchRawTurn(settings, repairHistory, baseSystem, state, true);
+      for (const t of repairedTurn.toolsUsed) {
+        if (!toolsUsed.includes(t)) toolsUsed.push(t);
+      }
+      const repairedRecipe = extractRecipeFromAiText(repairedTurn.reply);
+      if (repairedRecipe) {
+        reply = repairedTurn.reply;
+        verification = verifyRecipeAgainstHarness(repairedRecipe, state);
+        autoRepaired = true;
+      }
+    } catch {
+      // Keep original voice reply + verification warnings
+    }
+  }
+
   return {
-    transcript: '🎙️ Sprachnachricht',
-    reply: rawText.trim() || 'Keine Antwort erhalten.',
+    transcript,
+    reply,
+    toolsUsed,
+    autoRepaired,
+    verification,
   };
 }
 
@@ -270,7 +516,6 @@ export async function fetchAvailableGeminiModels(apiKey: string): Promise<Availa
     .filter((m) => {
       const methods: string[] = m.supportedGenerationMethods || [];
       const id = String(m.name || '').replace(/^models\//, '');
-      // Keep interactive chat/multimodal models; skip pure embedding/aqa/imagen/veo/tts-only
       if (!methods.includes('generateContent')) return false;
       if (/embed|aqa|imagen|veo|tts|robotics|computer-use/i.test(id)) return false;
       return true;
@@ -286,7 +531,6 @@ export async function fetchAvailableGeminiModels(apiKey: string): Promise<Availa
       };
     });
 
-  // Sort Free-Tier Flash models first, then other Gemini / Paid models
   filtered.sort((a, b) => {
     const score = (m: AvailableGeminiModel) => {
       const freeBonus = m.likelyFreeTier ? 200 : 0;
