@@ -9,6 +9,7 @@ import {
   Download,
   Droplets,
   ExternalLink,
+  FileCode2,
   Flame,
   Globe,
   Image as ImageIcon,
@@ -37,6 +38,7 @@ import { BEER_LOGO_PRESETS, compressImageFileToDataUrl } from '../lib/imageUtils
 import { printRecipeSheet } from '../lib/printRecipe';
 import { MAX_IMPORT_BYTES, sanitizeFilename, sanitizeImageUrl } from '../lib/security';
 import { LabelGeneratorModal } from './LabelGeneratorModal';
+import { BeerXmlImportModal } from './BeerXmlImportModal';
 
 interface RecipesViewProps {
   recipes: Recipe[];
@@ -225,6 +227,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
   const [showPublicSources, setShowPublicSources] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const [beerXmlModal, setBeerXmlModal] = useState(false);
   const [pasteModal, setPasteModal] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -465,6 +468,23 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {beerXmlModal && (
+        <BeerXmlImportModal
+          equipment={equipment}
+          onImport={(incoming, openFirst) => {
+            onImportRecipes(incoming);
+            setImportError(null);
+            setImportSuccess(
+              `${incoming.length} BeerXML-Rezept${incoming.length > 1 ? 'e' : ''} erfolgreich importiert!`
+            );
+            if (openFirst && incoming[0]) {
+              onSelectRecipe(incoming[0].id);
+            }
+          }}
+          onClose={() => setBeerXmlModal(false)}
+        />
+      )}
+
       {/* Header Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -473,29 +493,38 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             <span className="metric-num text-amber-400">({recipes.length})</span>
           </h1>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Inkl. {filterCounts.neipa} NEIPA-Rezepten, eigenen Bier-Logos, 8 öffentlichen Datenbanken &amp; Live DIY-Dog-Katalog
+            Inkl. {filterCounts.neipa} NEIPA-Rezepten, BeerXML 1.0 Import/Export, eigenen Bier-Logos &amp; 8 öffentlichen Datenbanken
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xml,.json,.txt"
+            accept=".xml,.beerxml,.json,.txt"
             onChange={handleFileUpload}
             className="hidden"
           />
+          <button
+            type="button"
+            onClick={() => setBeerXmlModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+            title="BeerXML 1.0 Datei (.xml / .beerxml) per Drag & Drop oder Code mit Live-Vorschau & Skalierung importieren"
+          >
+            <FileCode2 className="h-3.5 w-3.5 text-amber-400" />
+            BeerXML Import
+          </button>
           <button
             onClick={() => fileInputRef.current?.click()}
             className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-amber-400" />
-            Import
+            JSON / MMuM
           </button>
           <button
             onClick={() => setPasteModal(true)}
             className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
           >
-            JSON / XML
+            Text einfügen
           </button>
           <button
             onClick={() => setShowPublicSources((v) => !v)}
