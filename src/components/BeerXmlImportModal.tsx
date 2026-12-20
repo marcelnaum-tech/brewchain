@@ -162,7 +162,8 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
           </div>
 
           {mode === 'file' ? (
-            <div
+            <label
+              htmlFor="beerxml-file-input"
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragActive(true);
@@ -173,36 +174,41 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                 setDragActive(false);
                 handleFile(e.dataTransfer.files?.[0]);
               }}
-              onClick={() => fileRef.current?.click()}
-              className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition ${
+              className={`block cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition ${
                 dragActive
                   ? 'border-amber-400 bg-amber-500/15'
                   : 'border-white/15 bg-zinc-950/60 hover:border-amber-400/45 hover:bg-zinc-900/70'
               }`}
             >
+              {/* No strict `accept` filter: Android & iOS often classify .xml/.beerxml as application/octet-stream and grey them out when accept is restricted */}
               <input
+                id="beerxml-file-input"
                 ref={fileRef}
                 type="file"
-                accept=".xml,.beerxml,application/xml,text/xml"
                 onChange={(e) => {
                   handleFile(e.target.files?.[0]);
                   e.target.value = '';
                 }}
-                className="hidden"
+                className="sr-only"
               />
               <Upload className="mx-auto h-8 w-8 text-amber-400" />
               <div className="mt-2.5 text-sm font-bold text-white">
                 BeerXML-Datei hierher ziehen oder antippen
               </div>
               <p className="mt-1 text-xs text-zinc-400">
-                Unterstützt Einzel- und Sammel-Dateien (<code>.xml</code> / <code>.beerxml</code>, max. 2 MB) inkl. Malzen, Hopfen, Stopfzeiten, Hefen, Maischrasten &amp; Zusätzen
+                Wähle deine <code>.xml</code>- oder <code>.beerxml</code>-Datei aus Downloads, Google Drive oder Dateien (max. 2 MB)
               </p>
+              <span className="btn-primary mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs">
+                <Upload className="h-3.5 w-3.5" /> Datei auswählen
+              </span>
               {sourceFilename && (
-                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-                  <Check className="h-3.5 w-3.5" /> Geladen: {sourceFilename}
+                <div className="mt-3 block">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
+                    <Check className="h-3.5 w-3.5" /> Geladen: {sourceFilename}
+                  </span>
                 </div>
               )}
-            </div>
+            </label>
           ) : (
             <div className="space-y-2.5">
               <textarea

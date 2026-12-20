@@ -498,11 +498,11 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
         </div>
         <div className="flex flex-wrap gap-2">
           <input
+            id="recipe-generic-file-input"
             ref={fileInputRef}
             type="file"
-            accept=".xml,.beerxml,.json,.txt"
             onChange={handleFileUpload}
-            className="hidden"
+            className="sr-only"
           />
           <button
             type="button"
