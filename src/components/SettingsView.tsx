@@ -462,10 +462,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-xs text-stone-300 space-y-1.5">
-            <div className="flex items-center gap-2 font-semibold text-emerald-300">
-              <Smartphone className="h-4 w-4" />
-              Auf dem Handy installieren (PWA & Android APK)
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-xs text-stone-300 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-emerald-300">
+                <Smartphone className="h-4 w-4" />
+                Auf dem Handy installieren &amp; App-Version (v1.6)
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    if ('serviceWorker' in navigator) {
+                      const regs = await navigator.serviceWorker.getRegistrations();
+                      await Promise.all(regs.map((r) => r.unregister()));
+                    }
+                    if ('caches' in window) {
+                      const names = await caches.keys();
+                      await Promise.all(names.map((n) => caches.delete(n)));
+                    }
+                  } finally {
+                    window.location.reload();
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                title="Löscht nur den App-Cache (deine Rezepte & Sude bleiben erhalten) und lädt die neueste Version"
+              >
+                <RefreshCw className="h-3 w-3" /> App-Update erzwingen
+              </button>
             </div>
             <p>
               <strong>Weg 1 (Schnellster Weg – PWA):</strong> GitHub Pages aktivieren, Seite in Chrome/Safari öffnen → „Zum Startbildschirm hinzufügen“. Aktualisiert sich automatisch!

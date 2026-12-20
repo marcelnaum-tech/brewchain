@@ -126,7 +126,7 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-white sm:text-lg">
-                BeerXML 1.0 Import
+                BeerXML 1.0 Import <span className="ml-1 rounded-md bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">v1.6</span>
               </h2>
               <p className="text-[11px] text-zinc-400">
                 Kompatibel mit Brewfather, Grainfather Community, Brewer&apos;s Friend, BeerSmith &amp; Müggelland (.xml / .beerxml)
@@ -190,12 +190,11 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                     : 'border-white/15 bg-zinc-950/60 hover:border-amber-400/45 hover:bg-zinc-900/70'
                 }`}
               >
-                {/* Full-area native file input overlay: finger taps directly onto <input type="file"> on Android/iOS/Capacitor */}
+                {/* IMPORTANT for Android Chrome/WebView: omit accept attribute completely so Android SAF does not grey out files */}
                 <input
                   id="beerxml-file-input"
                   ref={fileRef}
                   type="file"
-                  accept="*/*"
                   onChange={(e) => {
                     handleFile(e.target.files?.[0]);
                     e.target.value = '';
@@ -208,10 +207,10 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                   BeerXML-Datei hierher ziehen oder antippen
                 </div>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Wähle deine <code>.xml</code>- oder <code>.beerxml</code>-Datei aus Downloads, Google Drive oder Dateien (max. 2 MB)
+                  Wähle deine <code>.xml</code>- oder <code>.beerxml</code>-Datei aus <strong>Downloads / Interner Speicher</strong> (max. 2 MB)
                 </p>
                 <span className="btn-primary pointer-events-none mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs">
-                  <Upload className="h-3.5 w-3.5" /> Datei auswählen (Alle Dateien)
+                  <Upload className="h-3.5 w-3.5" /> Datei auswählen
                 </span>
                 {sourceFilename && (
                   <div className="mt-3 block">
@@ -222,12 +221,11 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                 )}
               </div>
 
-              {/* Direct visible native input fallback for strict mobile file pickers */}
+              {/* Direct visible native input fallback WITHOUT accept attribute */}
               <div className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-[11px] text-zinc-400">
-                <span>Direkte Handy-Dateiauswahl (v1.5):</span>
+                <span>Direkte Dateiauswahl (Android-kompatibel):</span>
                 <input
                   type="file"
-                  accept="*/*"
                   onChange={(e) => {
                     handleFile(e.target.files?.[0]);
                     e.target.value = '';
@@ -245,14 +243,36 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                 placeholder={'<?xml version="1.0" encoding="UTF-8"?>\n<RECIPES>\n  <RECIPE>...</RECIPE>\n</RECIPES>'}
                 className="w-full rounded-2xl border border-white/10 bg-zinc-950/80 p-3.5 font-mono text-xs text-zinc-200"
               />
-              <button
-                type="button"
-                onClick={() => loadXmlText(pasteXml, 'Zwischenablage (BeerXML)')}
-                disabled={!pasteXml.trim()}
-                className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-40"
-              >
-                <FileCode2 className="h-3.5 w-3.5 text-amber-400" /> BeerXML analysieren &amp; Vorschau anzeigen
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      const clip = await navigator.clipboard.readText();
+                      if (!clip.trim()) {
+                        setError('Zwischenablage ist leer.');
+                        return;
+                      }
+                      setPasteXml(clip);
+                      loadXmlText(clip, 'Zwischenablage (BeerXML)');
+                    } catch {
+                      setError('Bitte den XML-Text oben manuell in das Textfeld einfügen (lange tippen → Einfügen).');
+                    }
+                  }}
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" /> Aus Zwischenablage einfügen &amp; laden
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadXmlText(pasteXml, 'Zwischenablage (BeerXML)')}
+                  disabled={!pasteXml.trim()}
+                  className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-40"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-amber-400" /> BeerXML prüfen
+                </button>
+              </div>
             </div>
           )}
 

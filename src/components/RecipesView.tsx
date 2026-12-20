@@ -513,7 +513,6 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
               id="recipe-generic-file-input"
               ref={fileInputRef}
               type="file"
-              accept="*/*"
               onChange={handleFileUpload}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
