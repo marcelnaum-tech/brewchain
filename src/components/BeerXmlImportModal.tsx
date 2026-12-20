@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Check,
@@ -110,14 +111,14 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
     onClose();
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 pt-4 backdrop-blur-md sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="BeerXML 1.0 Import"
     >
-      <div className="glass-card relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-amber-400/30 shadow-2xl">
+      <div className="glass-card relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-amber-400/30 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -126,7 +127,7 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-white sm:text-lg">
-                BeerXML 1.0 Import <span className="ml-1 rounded-md bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">v1.6</span>
+                BeerXML 1.0 Import <span className="ml-1 rounded-md bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">v1.7</span>
               </h2>
               <p className="text-[11px] text-zinc-400">
                 Kompatibel mit Brewfather, Grainfather Community, Brewer&apos;s Friend, BeerSmith &amp; Müggelland (.xml / .beerxml)
@@ -339,6 +340,10 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
                               {rec.styleName} ({rec.styleId}) · {rec.batchSizeL} L · {rec.boilTimeMin} min Kochen ·{' '}
                               {rec.fermentables.length} Malze · {rec.hops.length} Hopfen · {rec.mashSteps.length} Rasten
                               {rec.miscs.length > 0 ? ` · ${rec.miscs.length} Zusätze` : ''}
+                              {(() => {
+                                const wp = rec.hops.find((h) => h.use === 'Whirlpool' && h.whirlpoolTempC);
+                                return wp ? ` · Whirlpool @ ${wp.whirlpoolTempC} °C` : '';
+                              })()}
                             </div>
                           </div>
                         </label>
@@ -426,4 +431,6 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

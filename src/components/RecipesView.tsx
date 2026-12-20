@@ -1626,82 +1626,112 @@ const RecipeEditor: React.FC<RecipeEditorProps> = ({
           </div>
           <div className="space-y-2">
             {recipe.hops.map((h) => (
-              <div key={h.id} className="grid grid-cols-12 items-center gap-1.5 rounded-xl bg-[#14110f] p-2 text-xs">
-                <input
-                  value={h.name}
-                  onChange={(e) =>
-                    update({ hops: recipe.hops.map((x) => (x.id === h.id ? { ...x, name: e.target.value } : x)) })
-                  }
-                  className="col-span-4 rounded border border-stone-800 bg-stone-900 px-2 py-1 text-stone-100"
-                />
-                <div className="col-span-2 flex items-center gap-0.5">
+              <div key={h.id} className="space-y-1.5 rounded-xl bg-[#14110f] p-2 text-xs">
+                <div className="grid grid-cols-12 items-center gap-1.5">
                   <input
-                    type="number"
-                    value={h.amountGrams}
+                    value={h.name}
                     onChange={(e) =>
+                      update({ hops: recipe.hops.map((x) => (x.id === h.id ? { ...x, name: e.target.value } : x)) })
+                    }
+                    className="col-span-4 rounded border border-stone-800 bg-stone-900 px-2 py-1 text-stone-100"
+                  />
+                  <div className="col-span-2 flex items-center gap-0.5">
+                    <input
+                      type="number"
+                      value={h.amountGrams}
+                      onChange={(e) =>
+                        update({
+                          hops: recipe.hops.map((x) =>
+                            x.id === h.id ? { ...x, amountGrams: Number(e.target.value) } : x
+                          ),
+                        })
+                      }
+                      className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
+                    />
+                    <span className="text-[10px] text-stone-500">g</span>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-0.5">
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={h.alphaAcid}
+                      onChange={(e) =>
+                        update({
+                          hops: recipe.hops.map((x) =>
+                            x.id === h.id ? { ...x, alphaAcid: Number(e.target.value) } : x
+                          ),
+                        })
+                      }
+                      className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
+                    />
+                    <span className="text-[10px] text-stone-500">%</span>
+                  </div>
+                  <select
+                    value={h.use}
+                    onChange={(e) => {
+                      const nextUse = e.target.value as HopUse;
                       update({
                         hops: recipe.hops.map((x) =>
-                          x.id === h.id ? { ...x, amountGrams: Number(e.target.value) } : x
+                          x.id === h.id
+                            ? {
+                                ...x,
+                                use: nextUse,
+                                whirlpoolTempC: nextUse === 'Whirlpool' ? (x.whirlpoolTempC ?? 78) : undefined,
+                              }
+                            : x
                         ),
-                      })
-                    }
-                    className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
-                  />
-                  <span className="text-[10px] text-stone-500">g</span>
+                      });
+                    }}
+                    className="col-span-2 rounded border border-stone-800 bg-stone-900 px-1 py-1 text-[11px] text-stone-200"
+                  >
+                    <option value="Vorderwürze">VWH</option>
+                    <option value="Kochen">Kochen</option>
+                    <option value="Whirlpool">Whirlp.</option>
+                    <option value="Stopfen">Stopfen</option>
+                  </select>
+                  <div className="col-span-1">
+                    <input
+                      type="number"
+                      value={h.timeMinutes}
+                      title={h.use === 'Stopfen' ? 'Tage' : 'Minuten'}
+                      onChange={(e) =>
+                        update({
+                          hops: recipe.hops.map((x) =>
+                            x.id === h.id ? { ...x, timeMinutes: Number(e.target.value) } : x
+                          ),
+                        })
+                      }
+                      className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
+                    />
+                  </div>
+                  <button
+                    onClick={() => update({ hops: recipe.hops.filter((x) => x.id !== h.id) })}
+                    className="col-span-1 flex justify-end text-stone-500 hover:text-red-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <div className="col-span-2 flex items-center gap-0.5">
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={h.alphaAcid}
-                    onChange={(e) =>
-                      update({
-                        hops: recipe.hops.map((x) =>
-                          x.id === h.id ? { ...x, alphaAcid: Number(e.target.value) } : x
-                        ),
-                      })
-                    }
-                    className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
-                  />
-                  <span className="text-[10px] text-stone-500">%</span>
-                </div>
-                <select
-                  value={h.use}
-                  onChange={(e) =>
-                    update({
-                      hops: recipe.hops.map((x) =>
-                        x.id === h.id ? { ...x, use: e.target.value as HopUse } : x
-                      ),
-                    })
-                  }
-                  className="col-span-2 rounded border border-stone-800 bg-stone-900 px-1 py-1 text-[11px] text-stone-200"
-                >
-                  <option value="Vorderwürze">VWH</option>
-                  <option value="Kochen">Kochen</option>
-                  <option value="Whirlpool">Whirlp.</option>
-                  <option value="Stopfen">Stopfen</option>
-                </select>
-                <div className="col-span-1">
-                  <input
-                    type="number"
-                    value={h.timeMinutes}
-                    title={h.use === 'Stopfen' ? 'Tage' : 'Minuten'}
-                    onChange={(e) =>
-                      update({
-                        hops: recipe.hops.map((x) =>
-                          x.id === h.id ? { ...x, timeMinutes: Number(e.target.value) } : x
-                        ),
-                      })
-                    }
-                    className="w-full rounded border border-stone-800 bg-stone-900 px-1 py-1 text-right text-stone-100"
-                  />
-                </div>
-                <button
-                  onClick={() => update({ hops: recipe.hops.filter((x) => x.id !== h.id) })}
-                  className="col-span-1 flex justify-end text-stone-500 hover:text-red-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {h.use === 'Whirlpool' && (
+                  <div className="flex items-center justify-end gap-1.5 pr-6 text-[11px] text-amber-300/90">
+                    <span className="text-stone-400">Whirlpool-Temperatur:</span>
+                    <input
+                      type="number"
+                      min={20}
+                      max={100}
+                      step="1"
+                      value={h.whirlpoolTempC ?? 80}
+                      onChange={(e) =>
+                        update({
+                          hops: recipe.hops.map((x) =>
+                            x.id === h.id ? { ...x, whirlpoolTempC: Number(e.target.value) } : x
+                          ),
+                        })
+                      }
+                      className="w-16 rounded border border-amber-500/35 bg-stone-900 px-1.5 py-0.5 text-right font-mono text-amber-200"
+                    />
+                    <span className="text-stone-400">°C</span>
+                  </div>
+                )}
               </div>
             ))}
           </div>

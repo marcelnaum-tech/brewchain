@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Award, Check, CircleDot, Printer, Scissors, Tag, X } from 'lucide-react';
 import { EquipmentProfile, Recipe } from '../types/brewing';
 import { ebcToHex } from '../lib/brewingMath';
@@ -153,14 +154,14 @@ export const LabelGeneratorModal: React.FC<LabelGeneratorModalProps> = ({
 
   const ps = previewStyles[cfg.theme];
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 pt-4 backdrop-blur-md sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="DIN-A4 Flaschenetiketten-Generator"
     >
-      <div className="glass-card relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-amber-400/25 shadow-2xl">
+      <div className="glass-card relative flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-amber-400/25 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -561,4 +562,6 @@ export const LabelGeneratorModal: React.FC<LabelGeneratorModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

@@ -405,9 +405,24 @@ function parseXmlNum(el: Element, tag: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function inferStyleIdFromText(styleName: string, styleCategory: string, recipeName: string): string {
+  const text = `${styleName} ${styleCategory} ${recipeName}`.toLowerCase();
+  if (/\b(neipa|hazy|new england|oat cream|juicy|ipa_ne|ne_ipa|ne-ipa)\b/.test(text)) return '21C';
+  if (/\b(double ipa|imperial ipa|dipa|tipa|triple ipa)\b/.test(text)) return '22A';
+  if (/\b(west coast|american ipa|\bipa\b)\b/.test(text)) return '21A';
+  if (/\b(pale ale|apa)\b/.test(text)) return '18B';
+  if (/\b(imperial stout|pastry stout|russian imperial)\b/.test(text)) return '20C';
+  if (/\b(stout|oatmeal stout|milk stout|sweet stout)\b/.test(text)) return '15B';
+  if (/\b(smoothie|fruited sour|pastry sour)\b/.test(text)) return '27S';
+  if (/\b(gose|berliner)\b/.test(text)) return '23A';
+  if (/\b(weizen|weißbier|weissbier|hefeweizen)\b/.test(text)) return '10A';
+  if (/\b(pils|pilsner)\b/.test(text)) return '5D';
+  return '4A';
+}
+
 function inferWaterProfileFromStyle(styleId: string, styleName: string, recipeName: string): string {
   const text = `${styleId} ${styleName} ${recipeName}`.toLowerCase();
-  if (styleId === '21C' || /\b(neipa|hazy|new england)\b/.test(text)) return 'neipa';
+  if (styleId === '21C' || /\b(neipa|hazy|new england|oat cream|juicy|ipa_ne|ne_ipa)\b/.test(text)) return 'neipa';
   if (['21A', '22A', '18B'].includes(styleId) || /\b(ipa|pale ale|bitter|esb)\b/.test(text)) {
     return 'westcoast-ipa';
   }
@@ -439,13 +454,18 @@ export function parseBeerXml(xmlStr: string): Recipe[] {
   return recipeNodes.map((node) => {
     const recipeName = getTagText(node, 'NAME', 'BeerXML Rezept');
 
-    // Style (BJCP categoryNumber + styleLetter)
+    // Style (BJCP categoryNumber + styleLetter, with fallback inference for Brewfather exports with empty CATEGORY_NUMBER)
     const styleEl = getElementsByTagCaseInsensitive(node, 'STYLE')[0];
-    const styleName = styleEl ? getTagText(styleEl, 'NAME', 'BeerXML') : 'BeerXML';
+    const styleNameRaw = styleEl ? getTagText(styleEl, 'NAME', 'BeerXML') : 'BeerXML';
+    const styleCategory = styleEl ? getTagText(styleEl, 'CATEGORY', '') : '';
+    const styleName =
+      styleCategory && styleCategory.toLowerCase() !== styleNameRaw.toLowerCase() && !styleNameRaw.toLowerCase().includes(styleCategory.toLowerCase())
+        ? `${styleNameRaw} (${styleCategory})`
+        : styleNameRaw;
     const catNum = styleEl ? getTagText(styleEl, 'CATEGORY_NUMBER', '') : '';
     const styleLetter = styleEl ? getTagText(styleEl, 'STYLE_LETTER', '') : '';
     const rawStyleId = `${catNum}${styleLetter}`.trim().toUpperCase();
-    const styleId = rawStyleId || '4A';
+    const styleId = rawStyleId || inferStyleIdFromText(styleNameRaw, styleCategory, recipeName);
 
     // Fermentables (supports Grain, Adjunct, Sugar, Extract & POTENTIAL fallback)
     const fermentables: Fermentable[] = getElementsByTagCaseInsensitive(node, 'FERMENTABLE').map((f) => {
@@ -495,10 +515,16 @@ export function parseBeerXml(xmlStr: string): Recipe[] {
       if (use === 'Stopfen' && timeVal > 60) {
         timeVal = Math.max(1, Math.round(timeVal / 1440));
       }
-      const wpTempRaw = parseXmlNum(h, 'TEMP', NaN);
+      // Brewfather exports <TEMPERATURE> and <HOP_TEMP>; BeerSmith/other tools use <TEMP> or <WHIRLPOOL_TEMP>
+      const wpTempRaw = [
+        parseXmlNum(h, 'HOP_TEMP', NaN),
+        parseXmlNum(h, 'TEMPERATURE', NaN),
+        parseXmlNum(h, 'TEMP', NaN),
+        parseXmlNum(h, 'WHIRLPOOL_TEMP', NaN),
+      ].find((v) => Number.isFinite(v));
       const whirlpoolTempC =
         use === 'Whirlpool'
-          ? Number.isFinite(wpTempRaw) && wpTempRaw >= 40 && wpTempRaw <= 100
+          ? wpTempRaw !== undefined && wpTempRaw >= 20 && wpTempRaw <= 100
             ? Math.round(wpTempRaw)
             : 80
           : undefined;
@@ -563,7 +589,7 @@ export function parseBeerXml(xmlStr: string): Recipe[] {
     const miscs: MiscAddition[] = getElementsByTagCaseInsensitive(node, 'MISC').map((mi) => {
       const rawUse = getTagText(mi, 'USE', 'Boil').toLowerCase();
       let use: MiscAddition['use'] = 'Kochen';
-      if (rawUse.includes('mash')) use = 'Maische';
+      if (rawUse.includes('mash') || rawUse.includes('sparge')) use = 'Maische';
       else if (rawUse.includes('primary') || rawUse.includes('secondary')) use = 'Gärung';
       else if (rawUse.includes('bottl')) use = 'Abfüllung';
 
@@ -583,7 +609,9 @@ export function parseBeerXml(xmlStr: string): Recipe[] {
       const rawTime = parseXmlNum(mi, 'TIME', 0);
       let time = displayTime;
       if (!time) {
-        if (use === 'Gärung' && rawTime > 60) {
+        if (rawUse.includes('sparge')) {
+          time = 'Nachguss';
+        } else if (use === 'Gärung' && rawTime > 60) {
           time = `${Math.max(1, Math.round(rawTime / 1440))} Tage`;
         } else if (rawTime > 0) {
           time = `${Math.round(rawTime)} min`;
@@ -675,7 +703,9 @@ export function exportRecipeToBeerXml(recipe: Recipe): string {
         <AMOUNT>${(h.amountGrams / 1000).toFixed(4)}</AMOUNT>
         <USE>${hopUseMap[h.use]}</USE>
         <TIME>${h.use === 'Stopfen' ? h.timeMinutes * 1440 : h.timeMinutes}</TIME>${
-          h.use === 'Whirlpool' && h.whirlpoolTempC ? `\n        <TEMP>${h.whirlpoolTempC}</TEMP>` : ''
+          h.use === 'Whirlpool' && h.whirlpoolTempC
+            ? `\n        <TEMP>${h.whirlpoolTempC}</TEMP>\n        <TEMPERATURE>${h.whirlpoolTempC}</TEMPERATURE>\n        <HOP_TEMP>${h.whirlpoolTempC}</HOP_TEMP>`
+            : ''
         }
         <FORM>${h.form === 'Dolden' ? 'Leaf' : 'Pellet'}</FORM>
       </HOP>`

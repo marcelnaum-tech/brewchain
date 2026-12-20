@@ -466,7 +466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-emerald-300">
                 <Smartphone className="h-4 w-4" />
-                Auf dem Handy installieren &amp; App-Version (v1.6)
+                Auf dem Handy installieren &amp; App-Version (v1.7)
               </div>
               <button
                 type="button"
