@@ -261,6 +261,7 @@ export interface GrainfatherG30Volumes {
   fermenterVolumeL: number;
   mashVolumeWithGrainL: number;
   strikeTempC: number;
+  infusionStrikeTempC: number;
   grainAbsorptionL: number;
   boilOffL: number;
   grainKg: number;
@@ -329,13 +330,17 @@ export function calculateGrainfatherG30Volumes(
   const rawSafeBatch = Math.min(maxBatchByBoil, maxBatchByGrain, maxBatchByMash, eq.batchVolumeL);
   const recommendedSafeBatchL = Math.max(3, Math.floor(rawSafeBatch * 2) / 2);
 
-  // Strike water temperature for first mash step
+  // Mash-in / Strike water temperature for first mash step:
+  // Actively heated electric All-in-One systems (Grainfather G30, Speidel BM10L) heat directly to the
+  // 1st mash step temperature (e.g. 69 °C) and maintain it via PID — no +6 °C Thermoport overshoot that
+  // would denature beta-amylase on contact. Unheated coolers/Thermoports can opt into infusionStrikeTempC.
   const firstStepTemp = recipe.mashSteps[0]?.tempC ?? 65;
   const effectiveRatio = grainKg > 0 ? mashWaterL / grainKg : 3.5;
-  const strikeTempC =
+  const infusionStrikeTempC =
     grainKg > 0
       ? firstStepTemp + (0.41 / effectiveRatio) * (firstStepTemp - eq.grainTempC)
       : firstStepTemp;
+  const strikeTempC = eq.useInfusionStrikeTemp ? infusionStrikeTempC : firstStepTemp;
 
   const warnings: string[] = [];
   if (isOverBoilLimit) {
@@ -363,6 +368,7 @@ export function calculateGrainfatherG30Volumes(
     fermenterVolumeL: batchL,
     mashVolumeWithGrainL,
     strikeTempC,
+    infusionStrikeTempC,
     grainAbsorptionL,
     boilOffL,
     grainKg,

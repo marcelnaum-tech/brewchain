@@ -18,6 +18,7 @@ export const DEFAULT_GRAINFATHER_G30: EquipmentProfile = {
   brewhouseEfficiency: 72,
   maxGrainBillKg: 9.0,
   grainTempC: 20,
+  useInfusionStrikeTemp: false,
 };
 
 export const SPEIDEL_BRAUMEISTER_10L: EquipmentProfile = {
@@ -36,6 +37,7 @@ export const SPEIDEL_BRAUMEISTER_10L: EquipmentProfile = {
   brewhouseEfficiency: 73,
   maxGrainBillKg: 2.8,
   grainTempC: 20,
+  useInfusionStrikeTemp: false,
 };
 
 export const EQUIPMENT_PRESETS: EquipmentProfile[] = [

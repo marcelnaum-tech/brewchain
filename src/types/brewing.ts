@@ -92,6 +92,7 @@ export interface EquipmentProfile {
   brewhouseEfficiency: number;    // 72% | 73%
   maxGrainBillKg: number;         // G30: 9.0 kg | BM10L: 2.8 kg
   grainTempC: number;             // 20 °C
+  useInfusionStrikeTemp?: boolean;// false (default) for actively heated G30 / BM10L; true for unheated cooler/Thermoport
 }
 
 export interface FermentationReading {

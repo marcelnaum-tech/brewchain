@@ -127,7 +127,7 @@ export const BeerXmlImportModal: React.FC<BeerXmlImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-white sm:text-lg">
-                BeerXML 1.0 Import <span className="ml-1 rounded-md bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">v1.7</span>
+                BeerXML 1.0 Import <span className="ml-1 rounded-md bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">v1.8</span>
               </h2>
               <p className="text-[11px] text-zinc-400">
                 Kompatibel mit Brewfather, Grainfather Community, Brewer&apos;s Friend, BeerSmith &amp; Müggelland (.xml / .beerxml)

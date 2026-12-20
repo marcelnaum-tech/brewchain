@@ -322,6 +322,7 @@ export function sanitizeAppState(raw: unknown, fallback: AppState): AppState {
     brewhouseEfficiency: safeNumber(eqRaw.brewhouseEfficiency, fallback.equipment.brewhouseEfficiency, 30, 98),
     maxGrainBillKg: safeNumber(eqRaw.maxGrainBillKg, fallback.equipment.maxGrainBillKg, 1, 150),
     grainTempC: safeNumber(eqRaw.grainTempC, fallback.equipment.grainTempC, 0, 40),
+    useInfusionStrikeTemp: eqRaw.useInfusionStrikeTemp === true,
   };
 
   const recipes: Recipe[] = Array.isArray(p.recipes)

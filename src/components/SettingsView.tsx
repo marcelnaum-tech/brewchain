@@ -203,6 +203,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </div>
             ))}
+            <label className="col-span-2 mt-1 flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.08] bg-zinc-950/60 p-3 text-[11px] text-zinc-300">
+              <input
+                type="checkbox"
+                checked={eq.useInfusionStrikeTemp === true}
+                onChange={(e) => onUpdateEquipment({ ...eq, useInfusionStrikeTemp: e.target.checked })}
+                className="mt-0.5 rounded border-stone-600 bg-stone-900 text-amber-500"
+              />
+              <span>
+                <strong className="text-zinc-100">Unbeheizter Maischebottich / Thermoport (Strike-Zuschlag)</strong>
+                <span className="mt-0.5 block text-[10px] text-zinc-400">
+                  Aus (empfohlen für Grainfather G30 &amp; Speidel BM10L): Einmaischtemperatur = 1. Rasttemperatur. An: berechnet erhöhten Aufguss-Zuschlag für unbeheizte Kühlboxen.
+                </span>
+              </span>
+            </label>
           </div>
         </div>
 
@@ -466,7 +480,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-emerald-300">
                 <Smartphone className="h-4 w-4" />
-                Auf dem Handy installieren &amp; App-Version (v1.7)
+                Auf dem Handy installieren &amp; App-Version (v1.8)
               </div>
               <button
                 type="button"
