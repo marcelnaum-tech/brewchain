@@ -497,13 +497,6 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <input
-            id="recipe-generic-file-input"
-            ref={fileInputRef}
-            type="file"
-            onChange={handleFileUpload}
-            className="sr-only"
-          />
           <button
             type="button"
             onClick={() => setBeerXmlModal(true)}
@@ -513,13 +506,18 @@ export const RecipesView: React.FC<RecipesViewProps> = ({
             <FileCode2 className="h-3.5 w-3.5 text-amber-400" />
             BeerXML Import
           </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-          >
+          <label className="btn-glass relative inline-flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-xl px-3.5 py-2 text-xs font-semibold">
             <Upload className="h-3.5 w-3.5 text-amber-400" />
             JSON / MMuM
-          </button>
+            <input
+              id="recipe-generic-file-input"
+              ref={fileInputRef}
+              type="file"
+              accept="*/*"
+              onChange={handleFileUpload}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
           <button
             onClick={() => setPasteModal(true)}
             className="btn-glass inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
